@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-HK" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Immersive Lab 4K Preview Studio · HKBU AVA121 TouchDesigner Toolkit</title>
+  <meta name="description" content="Zero-install 3D spatial previewer and TouchDesigner Non-Commercial 4K resolution bridge for HKBU AVA121 Immersive Lab (10.5×6×3.5m, 3840×5400).">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23181715'/%3E%3Crect x='5' y='6' width='22' height='20' fill='none' stroke='%23efece6' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f0821e'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Rethink+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <h1><span data-i18n="appTitle">Immersive Lab 4K Preview</span><span class="dot">.</span></h1>
+      <span class="brand-meta">AVA121 · 10.5×6×3.5m · 3840×5400</span>
+    </div>
+
+    <nav class="topbar-center" role="tablist" aria-label="Preview Input Mode">
+      <button type="button" class="mode-tab" id="tab-btn-media" role="tab" data-tab="media" aria-selected="true" data-i18n="tabMedia">1 · 4K 素材直读 (5面)</button>
+      <button type="button" class="mode-tab" id="tab-btn-td" role="tab" data-tab="td" aria-selected="false" data-i18n="tabTdLive">2 · TouchDesigner 实时连接</button>
+      <button type="button" class="mode-tab" id="tab-btn-atlas360" role="tab" data-tab="atlas360" aria-selected="false" data-i18n="tabAtlas360">3 · 整图 / 360° 全景</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="status-badge" id="status-badge" data-state="idle">
+        <span class="status-dot"></span>
+        <span id="status-text" data-i18n="statusIdle">本地 4K 校准就绪</span>
+      </div>
+      <button type="button" class="btn btn-subtle" id="btn-open-guide" data-i18n="btnSetupGuide">TD 脚本配置指南</button>
+      <button type="button" class="btn btn-primary btn-subtle" id="btn-export-atlas" data-i18n="btnExportAtlas">导出 3840×5400 合成图</button>
+      <button type="button" class="btn btn-subtle" id="btn-lang" aria-label="Switch Language">EN</button>
+      <button type="button" class="btn btn-subtle" id="btn-theme" aria-label="Toggle Theme">☀</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Control Sidebar -->
+    <aside class="sidebar" aria-label="Studio Controls">
+
+      <!-- Mode 1: 5 High-Res Surface Files -->
+      <section class="panel-section" id="sec-media">
+        <div class="section-head">
+          <h2 data-i18n="secSurfaces">五面独立高分素材 (突破 TD 1280 限制)</h2>
+          <button type="button" class="btn btn-subtle" id="btn-reset-demo" data-i18n="btnResetDemo">恢复校准测试图</button>
+        </div>
+        <p class="hint-text" data-i18n="hintSurfaces">浏览器不受 TD Non-Commercial 1280×1280 限制，可直接加载 4K 原片 (3840×2160 / 3840×1280) 实时合成并投射至 1:1 3D 实验室。</p>
+
+        <div class="batch-dropzone" id="batch-dropzone" role="button" tabindex="0">
+          <strong data-i18n="batchTitle">拖入多个视频 / 图片或点击批量选择</strong>
+          <span data-i18n="batchSub">文件名含 floor / front / back / left / right 将自动归位</span>
+          <input type="file" id="batch-file-input" accept="image/*,video/*" multiple hidden>
+        </div>
+
+        <div class="surface-list" id="surface-list"></div>
+      </section>
+
+      <!-- Mode 2: TouchDesigner Live WebSocket Bridge -->
+      <section class="panel-section" id="sec-td" hidden>
+        <div class="section-head">
+          <h2 data-i18n="secTdLive">TouchDesigner 实时桥接 (Non-Commercial 兼容)</h2>
+          <button type="button" class="btn btn-subtle" id="btn-open-guide-inline">?</button>
+        </div>
+        <p class="hint-text" data-i18n="hintTdLive">配合仓库中的 td/immersive_lab_toolkit.py，无需付费授权即可分路抓取 5 个 1280p 画面，或对 lab-3d 开启 16 分块原生 3840×5400 超分渲染。</p>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="td-host">TD Host IP</label>
+            <input type="text" class="input" id="td-host" value="127.0.0.1">
+          </div>
+          <div class="field">
+            <label for="td-port">Port</label>
+            <input type="number" class="input" id="td-port" value="9980" min="1024" max="65535">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-td-connect" style="flex:1" data-i18n="btnConnect">连接 TD</button>
+          <button type="button" class="btn" id="btn-td-disconnect" disabled data-i18n="btnDisconnect">断开</button>
+        </div>
+
+        <div id="td-error-box" class="slot-warning" hidden></div>
+
+        <div class="slider-row" style="margin-top:14px">
+          <span>Stream FPS</span>
+          <input type="range" id="td-fps" min="5" max="60" value="24">
+          <span class="slider-val" id="td-fps-val">24 fps</span>
+        </div>
+        <div class="slider-row">
+          <span>JPEG Quality</span>
+          <input type="range" id="td-quality" min="0.4" max="0.95" step="0.05" value="0.78">
+          <span class="slider-val" id="td-quality-val">78%</span>
+        </div>
+
+        <div style="margin-top:12px">
+          <button type="button" class="btn btn-block" id="btn-td-superres" disabled data-i18n="btnSuperResSnap">抓取 3840×5400 4K 超分帧 (lab-3d)</button>
+        </div>
+
+        <div class="callout" id="td-superres-banner" hidden>
+          <strong>✓ 已锁定 16 分块原生 3840×5400 4K 超分画面</strong>
+          <span>实时流已暂停以便在 3D 房间检查 4K 细节或导出合成图。</span>
+          <div style="margin-top:6px">
+            <button type="button" class="btn btn-subtle" id="btn-resume-live">恢复实时推流</button>
+          </div>
+        </div>
+
+        <div class="telemetry-box">
+          <div>Template: <b id="td-info-template">—</b></div>
+          <div>Rate: <b id="td-info-rate">—</b></div>
+          <div style="grid-column:1 / -1">License: <b id="td-info-license">—</b></div>
+          <div style="grid-column:1 / -1">Stream: <b id="td-info-res">—</b></div>
+        </div>
+      </section>
+
+      <!-- Mode 3: Full 3840×5400 Atlas or 360° Equirectangular -->
+      <section class="panel-section" id="sec-atlas360" hidden>
+        <div class="section-head">
+          <h2 data-i18n="secAtlas360">整张 3840×5400 合成图 或 360° 全景图/视频</h2>
+        </div>
+        <p class="hint-text" data-i18n="hintAtlas360">支持导入实验室标准 3840×5400 竖幅合成图/视频，或导入 2:1 等距柱状 360° 全景影像模拟球面投射到五面墙的效果。</p>
+
+        <div class="batch-dropzone" id="atlas-dropzone" role="button" tabindex="0">
+          <strong data-i18n="dropAtlasTitle">导入 3840×5400 竖幅总画布 (图片/视频)</strong>
+          <span class="mono" id="atlas-file-info">Floor + Front + Back + Left/Right</span>
+          <input type="file" id="atlas-file-input" accept="image/*,video/*" hidden>
+        </div>
+
+        <div class="batch-dropzone" id="equirect-dropzone" role="button" tabindex="0">
+          <strong data-i18n="drop360Title">导入 360° 全景影像 (Equirectangular 2:1)</strong>
+          <span class="mono" id="equirect-file-info">Sweet Spot (0, 1.5, 0) → 5 Walls</span>
+          <input type="file" id="equirect-file-input" accept="image/*,video/*" hidden>
+        </div>
+
+        <div class="slider-row" id="equirect-yaw-row" hidden>
+          <span>360° Yaw</span>
+          <input type="range" id="equirect-yaw" min="-180" max="180" value="0">
+          <span class="slider-val" id="equirect-yaw-val">0°</span>
+        </div>
+      </section>
+
+      <!-- Synchronized Video Transport Bar (visible whenever video files are active) -->
+      <section class="panel-section" id="transport-section" style="padding-top:10px;padding-bottom:10px;border-bottom:none">
+        <div class="transport-bar" id="transport-bar" hidden>
+          <button type="button" class="btn btn-subtle" id="btn-play-pause" aria-label="Play or Pause">⏸</button>
+          <button type="button" class="btn btn-subtle" id="btn-restart-video" aria-label="Restart">⏮</button>
+          <input type="range" id="video-scrub" min="0" max="1000" value="0" aria-label="Video Timeline">
+          <span class="mono" id="video-time" style="font-size:0.73rem;color:var(--ink-secondary)">0.0s</span>
+        </div>
+      </section>
+
+      <!-- Spatial Diagnostics & Overlays -->
+      <section class="panel-section" style="margin-top:auto;border-top:1px solid var(--line)">
+        <div class="section-head">
+          <h2 data-i18n="secOverlays">空间辅助与实验室实地检查</h2>
+        </div>
+        <div class="toggle-grid">
+          <button type="button" class="pill" data-ov="door" aria-pressed="true" data-i18n="ovDoor">左墙门洞 (0.9×2.1m)</button>
+          <button type="button" class="pill" data-ov="person" aria-pressed="true" data-i18n="ovPerson">1.7m 观众比例</button>
+          <button type="button" class="pill" data-ov="cams" aria-pressed="false" data-i18n="ovCams">甜点位五相机视锥</button>
+          <button type="button" class="pill" data-ov="grid" aria-pressed="false" data-i18n="ovGrid">跨墙角对齐网格</button>
+          <button type="button" class="pill" data-ov="ceiling" aria-pressed="true" data-i18n="ovCeiling">3.5m 无天花边界</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Right 3D Spatial Stage -->
+    <section class="stage" aria-label="3D Immersive Lab Viewport">
+      <div class="stage-hud-top">
+        <div class="cam-bar" role="group" aria-label="Camera Viewpoints">
+          <button type="button" class="pill" id="cam-orbit" data-cam="orbit" aria-pressed="true" data-i18n="camOrbit">3D 外部鸟瞰</button>
+          <button type="button" class="pill" id="cam-sweet" data-cam="sweet" aria-pressed="false" data-i18n="camSweet">甜点位 (中心)</button>
+          <button type="button" class="pill" id="cam-door" data-cam="door" aria-pressed="false" data-i18n="camDoor">进门第一眼</button>
+          <button type="button" class="pill" id="cam-corner" data-cam="corner" aria-pressed="false" data-i18n="camCorner">侧边观众位</button>
+          <button type="button" class="pill accent" id="cam-unfold" data-cam="unfold" aria-pressed="false" data-i18n="camUnfold">展开 3840×5400</button>
+        </div>
+
+        <div class="hud-readout">
+          <strong id="hud-pos">3D Room · 10.5 × 6.0 × 3.5 m</strong>
+          <span id="hud-sweet">Sweet Spot: (0.0, 1.5, 0.0) m</span>
+        </div>
+      </div>
+
+      <div class="canvas-host" id="canvas-host"></div>
+
+      <div class="stage-hud-bottom">
+        <div class="caption-bar" id="stage-caption"></div>
+
+        <!-- Interactive Top-Down Room Teleport Radar -->
+        <div class="radar-card" title="Click or drag inside room plan to stand anywhere at 1.5m eye height">
+          <div class="radar-head">
+            <span>TOP PLAN (点击站位)</span>
+            <span>10.5×6m</span>
+          </div>
+          <svg id="radar-svg" viewBox="-6.1 -3.8 12.2 7.6" role="img" aria-label="Top-down room plan">
+            <rect x="-5.25" y="-3" width="10.5" height="6" fill="rgba(255,255,255,0.04)" stroke="#857f75" stroke-width="0.12"/>
+            <line x1="-5.25" y1="-3" x2="5.25" y2="-3" stroke="#f0821e" stroke-width="0.22"/>
+            <text x="0" y="-3.25" text-anchor="middle" fill="#efece6" font-size="0.48" font-weight="700">FRONT (z = -3)</text>
+            <line x1="-5.25" y1="-0.45" x2="-5.25" y2="0.45" stroke="#ffb067" stroke-width="0.28"/>
+            <text x="-4.85" y="0.16" fill="#ffb067" font-size="0.42" font-weight="700">DOOR</text>
+            <circle cx="0" cy="0" r="0.22" fill="none" stroke="#f0821e" stroke-width="0.1"/>
+            <polygon id="radar-cone" points="0,0 -0.6,-1.4 0.6,-1.4" fill="rgba(240,130,30,0.28)" visibility="hidden"/>
+            <circle id="radar-you" cx="0" cy="0" r="0.32" fill="#efece6" stroke="#11100f" stroke-width="0.12"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TouchDesigner Quick Setup Guide Modal -->
+  <div class="modal-backdrop" id="guide-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">TouchDesigner Non-Commercial 一键配置指南</h2>
+        <button type="button" class="btn btn-subtle" id="btn-close-guide">✕</button>
+      </div>
+      <p class="hint-text">本工具包附带单文件脚本 <code>td/immersive_lab_toolkit.py</code>，同时兼容 <code>lab-2d.toe</code> 与 <code>lab-3d.toe</code>，无需安装任何第三方库：</p>
+      <ol class="step-list">
+        <li><strong>放入项目目录：</strong>将 <code>immersive_lab_toolkit.py</code>（可选连同本网页文件夹）放到你的 <code>.toe</code> 同级或任意路径。</li>
+        <li><strong>在 TouchDesigner 中一键运行：</strong>打开 <code>lab-2d.toe</code> 或 <code>lab-3d.toe</code>，按 <code>Alt + T</code>（macOS 为 <code>Opt + T</code>）打开 Textport，粘贴下方命令回车（把路径换成你的实际路径）：</li>
+      </ol>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span class="mono" style="font-size:0.75rem;color:var(--ink-muted)">TouchDesigner Textport (Alt+T)</span>
+        <button type="button" class="btn btn-subtle" id="btn-copy-td-cmd">Copy</button>
+      </div>
+      <div class="code-snippet" id="td-one-liner">exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())</div>
+      <ol class="step-list" start="3">
+        <li><strong>它会自动为你完成三件事：</strong>
+          <br>① <strong>修复免费版合成裁切 Bug（双授权自适应）：</strong>在你的免费版电脑上 <code>out1</code> 五面完整等比对齐且无报错；把<strong>同一个 <code>.toe</code> 文件</strong>带到 AVA121 实验室电脑（教育版/商业版授权）打开时，自动零修改切换回原生 <code>3840 × 5400</code> 全尺寸投影输出！
+          <br>② <strong>五面分路高清直传 Web 3D 预览器：</strong>绕过 <code>out1</code> 压缩，直接以每个面满 <code>1280</code> 宽的清晰度通过内置 <code>Web Server DAT</code> (端口 <code>9980</code>) 实时推送到本网页。
+          <br>③ <strong>lab-3d 16 分块原生 3840×5400 超分引擎：</strong>在 <code>lab-3d.toe</code> 中自动建立 16 台离轴非对称视锥相机（每块 <code>≤ 1280×1080</code>，100% 符合免费版限制），点击网页上的「抓取 3840×5400 4K 超分帧」即可在免费版 TD 中渲染出像素级无损的 2073 万像素真 4K 房间画面！</li>
+      </ol>
+    </div>
+  </div>
+
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/lab-config.js"></script>
+  <script src="js/room-engine.js"></script>
+  <script src="js/td-bridge-client.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

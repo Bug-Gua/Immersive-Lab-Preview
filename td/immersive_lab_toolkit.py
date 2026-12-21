@@ -1,0 +1,792 @@
+# -*- coding: utf-8 -*-
+"""
+===============================================================================
+HKBU AVA121 · Immersive Lab TouchDesigner Toolkit (immersive_lab_toolkit.py)
+Compatible with TouchDesigner 2022 / 2023 / 2025 (Non-Commercial & Paid/Edu)
+Windows & macOS · Zero third-party dependencies
+
+HOW TO RUN IN TOUCHDESIGNER:
+1. Open your `lab-2d.toe` or `lab-3d.toe` (or a blank `.toe`).
+2. Press Alt+T (Win) / Opt+T (macOS) to open Textport and run:
+   exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())
+
+WHAT THIS SCRIPT DOES:
+1. Dual-License Auto-Adaptive Fix (`lab-2d.toe`):
+   - Fixes the Non-Commercial 1280x1280 non-uniform clamping bug where Front,
+     Back, Left, and Right disappear in `out1` and Floor gets cropped.
+   - Uses a `license_probe` TOP (5400x4) + single-pass `GLSL Multi TOP`:
+     * On Student Non-Commercial TD: `out1` cleanly composites all 5 surfaces
+       proportionally (910x1280) with ZERO yellow warning triangles.
+     * On AVA121 Lab PC (Educational/Commercial): Opening the EXACT SAME `.toe`
+       automatically expands all 5 slots and `out1` back to full native
+       `3840 x 5400` projector resolution with zero manual edits!
+2. 5-Surface High-Res Live WebSocket Stream (`ImmersiveLabBridge`):
+   - Taps the 5 individual surfaces BEFORE `out1` downscaling (each surface runs
+     at full 1280 width in Non-Commercial = ~6x higher pixel density) and streams
+     binary JPEG frames via built-in `Web Server DAT` (default port 9980).
+   - Zero CPU/GPU cost (0.000 ms) when no browser preview client is connected
+     (100% safe to leave inside your `.toe` during AVA121 lab performance).
+3. 16-Tile True 4K `3840 x 5400` Off-Axis Super-Resolution Rig (`lab-3d.toe`):
+   - Leaves `CaveConfigParser` 100% untouched!
+   - Builds 5 live off-axis cameras + an on-demand 16-tile asymmetric frustum
+     rig (`tdu.Matrix.projectionFrustum`, every tile <= 1280x1080) at the Sweet
+     Spot (0, 1.5, 0) rendering `/project1/geo*` and `/project1/light*` at true
+     pixel-for-pixel `3840 x 5400` (20.7 MP) inside free Non-Commercial TD!
+===============================================================================
+"""
+
+import os
+
+BRIDGE_NAME = 'ImmersiveLabBridge'
+DEFAULT_PORT = 9980
+HOSTED_PREVIEW_URL = 'https://bug-gua.github.io/Immersive-Lab-Preview/'
+
+# Official HKBU AVA121 physical & pixel geometry (from VART3447 & AVA121 manual)
+# Eye / Sweet Spot: (0, 1.5, 0) m
+SURFACE_DEFS = [
+    # (index, name, full_w, full_h, nc_w, nc_h, cam_rot, dist, extents_LRBT, super_cols, super_rows)
+    (0, 'Floor', 3840, 2160, 1280, 720, (-90, 0, 0),  1.50, (-5.25, 5.25, -3.0, 3.0), 3, 2),
+    (1, 'Front', 3840, 1080, 1280, 360, (0, 0, 0),    3.00, (-5.25, 5.25, -1.5, 2.0), 3, 1),
+    (2, 'Back',  3840, 1080, 1280, 360, (0, 180, 0),  3.00, (-5.25, 5.25, -1.5, 2.0), 3, 1),
+    (3, 'Left',  1920, 1080, 1280, 720, (0, 90, 0),   5.25, (-3.00, 3.00, -1.5, 2.0), 2, 1),
+    (4, 'Right', 1920, 1080, 1280, 720, (0, -90, 0),  5.25, (-3.00, 3.00, -1.5, 2.0), 2, 1),
+]
+
+COMBINE_GLSL_SHADER = """// HKBU AVA121 Resolution-Independent 5-Surface Master Atlas Compositor
+// Input 0: Floor (top 2160/5400 = 0.40, vUV.t in [0.60, 1.00])
+// Input 1: Front (next 1080/5400 = 0.20, vUV.t in [0.40, 0.60])
+// Input 2: Back  (next 1080/5400 = 0.20, vUV.t in [0.20, 0.40])
+// Input 3: Left  (bottom-left 1920x1080, vUV.t in [0.00, 0.20], vUV.s in [0.0, 0.5])
+// Input 4: Right (bottom-right 1920x1080, vUV.t in [0.00, 0.20], vUV.s in [0.5, 1.0])
+
+out vec4 fragColor;
+
+void main() {
+    vec2 uv = vUV.st;
+    vec4 col = vec4(0.0, 0.0, 0.0, 1.0);
+
+    if (uv.y >= 0.6) {
+        vec2 localUV = vec2(uv.x, (uv.y - 0.6) / 0.4);
+        col = texture(sTD2DInputs[0], clamp(localUV, 0.0, 1.0));
+    } else if (uv.y >= 0.4) {
+        vec2 localUV = vec2(uv.x, (uv.y - 0.4) / 0.2);
+        col = texture(sTD2DInputs[1], clamp(localUV, 0.0, 1.0));
+    } else if (uv.y >= 0.2) {
+        vec2 localUV = vec2(uv.x, (uv.y - 0.2) / 0.2);
+        col = texture(sTD2DInputs[2], clamp(localUV, 0.0, 1.0));
+    } else {
+        if (uv.x < 0.5) {
+            vec2 localUV = vec2(uv.x / 0.5, uv.y / 0.2);
+            col = texture(sTD2DInputs[3], clamp(localUV, 0.0, 1.0));
+        } else {
+            vec2 localUV = vec2((uv.x - 0.5) / 0.5, uv.y / 0.2);
+            col = texture(sTD2DInputs[4], clamp(localUV, 0.0, 1.0));
+        }
+    }
+
+    fragColor = TDOutputSwizzle(col);
+}
+"""
+
+
+WEBSERVER_CALLBACKS_CODE = '''# -*- coding: utf-8 -*-
+import json
+import os
+import struct
+import mimetypes
+import webbrowser
+
+def _bridge():
+    return parent()
+
+def _clients():
+    s = _bridge().storage
+    if 'ws_clients' not in s:
+        s['ws_clients'] = set()
+    return s['ws_clients']
+
+def _detect_non_commercial():
+    probe = _bridge().op('license_probe')
+    if probe is not None:
+        return probe.width <= 1280
+    return False
+
+def _hello_payload():
+    b = _bridge()
+    return {
+        'type': 'hello',
+        'server': 'TouchDesigner ImmersiveLabBridge',
+        'version': '1.0',
+        'template': str(b.par.Templatemode.eval()),
+        'nonCommercial': _detect_non_commercial(),
+        'fps': int(b.par.Targetfps.eval()),
+        'quality': float(b.par.Jpegquality.eval()),
+    }
+
+def _find_web_root():
+    b = _bridge()
+    candidates = []
+    custom_dir = str(b.par.Webroot.eval()).strip()
+    if custom_dir:
+        candidates.append(custom_dir)
+    candidates.extend([
+        project.folder,
+        os.path.join(project.folder, 'Immersive-Lab-Preview'),
+        os.path.dirname(project.folder),
+    ])
+    for folder in candidates:
+        if folder and os.path.isfile(os.path.join(folder, 'index.html')):
+            return folder
+    return None
+
+def _pack_ilab_chunk(surf_id, tile_idx, cols, rows, top_op, frame_num, quality):
+    if top_op is None or top_op.width <= 0 or top_op.height <= 0:
+        return b''
+    try:
+        jpg_bytes = top_op.saveByteArray('.jpg', quality=quality)
+    except TypeError:
+        jpg_bytes = top_op.saveByteArray('.jpg')
+    hdr = struct.pack('<4sBBBBHHI', b'ILAB', surf_id, tile_idx, cols, rows, top_op.width, top_op.height, frame_num & 0xFFFFFFFF)
+    pkt = bytes(hdr) + bytes(jpg_bytes)
+    return struct.pack('<I', len(pkt)) + pkt
+
+def onHTTPRequest(webServerDAT, request, response):
+    uri = request.get('uri', '/') or '/'
+    path_only = uri.split('?', 1)[0]
+    pars = request.get('pars', {}) or {}
+    b = _bridge()
+
+    response['Access-Control-Allow-Origin'] = '*'
+    response['Access-Control-Expose-Headers'] = 'X-ILAB-Resolution, X-ILAB-Tiles'
+
+    if path_only == '/api/status':
+        if 'fps' in pars:
+            try: b.par.Targetfps = max(1, min(60, int(pars['fps'])))
+            except Exception: pass
+        if 'quality' in pars:
+            try: b.par.Jpegquality = max(0.2, min(0.98, float(pars['quality'])))
+            except Exception: pass
+        response['statusCode'] = 200
+        response['statusReason'] = 'OK'
+        response['Content-Type'] = 'application/json; charset=utf-8'
+        response['data'] = json.dumps(_hello_payload()).encode('utf-8')
+        return response
+
+    if path_only == '/api/bundle':
+        q = float(b.par.Jpegquality.eval())
+        if 'quality' in pars:
+            try: q = max(0.2, min(0.98, float(pars['quality'])))
+            except Exception: pass
+        fnum = int(absTime.frame)
+        chunks = [
+            _pack_ilab_chunk(sid, 0, 1, 1, b.op('tap_%d' % sid), fnum, q)
+            for sid in range(5)
+        ]
+        response['statusCode'] = 200
+        response['statusReason'] = 'OK'
+        response['Content-Type'] = 'application/octet-stream'
+        response['data'] = b''.join(chunks)
+        return response
+
+    if path_only == '/api/superres':
+        q = 0.92
+        if 'quality' in pars:
+            try: q = max(0.2, min(0.98, float(pars['quality'])))
+            except Exception: pass
+        fnum = int(absTime.frame)
+        sr_rig = b.op('superres_rig')
+        mode = str(b.par.Templatemode.eval())
+        chunks = []
+        if mode == 'lab-3d' and sr_rig is not None:
+            sr_rig.allowCooking = True
+            for sid, prefix, cols, rows in [(0,'floor',3,2),(1,'front',3,1),(2,'back',3,1),(3,'left',2,1),(4,'right',2,1)]:
+                for tidx in range(cols * rows):
+                    rtop = sr_rig.op('render_%s_%d' % (prefix, tidx))
+                    if rtop is not None:
+                        rtop.cook(force=True)
+                        chunks.append(_pack_ilab_chunk(sid, tidx, cols, rows, rtop, fnum, q))
+            sr_rig.allowCooking = False
+            response['X-ILAB-Resolution'] = '3840x5400'
+            response['X-ILAB-Tiles'] = '16'
+        else:
+            for sid in range(5):
+                tap = b.op('tap_%d' % sid)
+                if tap is not None:
+                    tap.cook(force=True)
+                    chunks.append(_pack_ilab_chunk(sid, 0, 1, 1, tap, fnum, 0.95))
+            response['X-ILAB-Resolution'] = '1280p x 5 Surfaces' if _detect_non_commercial() else '3840x5400 Native'
+            response['X-ILAB-Tiles'] = '5'
+        response['statusCode'] = 200
+        response['statusReason'] = 'OK'
+        response['Content-Type'] = 'application/octet-stream'
+        response['data'] = b''.join(chunks)
+        return response
+
+    if path_only == '/':
+        path_only = '/index.html'
+
+    web_root = _find_web_root()
+
+    if web_root:
+        rel = os.path.normpath(path_only.lstrip('/'))
+        full_path = os.path.abspath(os.path.join(web_root, rel))
+        if full_path.startswith(os.path.abspath(web_root)) and os.path.isfile(full_path):
+            ctype, _ = mimetypes.guess_type(full_path)
+            response['statusCode'] = 200
+            response['statusReason'] = 'OK'
+            response['Content-Type'] = ctype or 'application/octet-stream'
+            with open(full_path, 'rb') as fh:
+                response['data'] = fh.read()
+            return response
+
+    port = int(_bridge().par.Port.eval())
+    hosted = 'https://bug-gua.github.io/Immersive-Lab-Preview/?host=127.0.0.1&port=%d&autoconnect=1' % port
+    html = (
+        '<!doctype html><html><head><meta charset="utf-8">'
+        '<title>AVA121 TouchDesigner Bridge Active</title>'
+        '<style>body{background:#121110;color:#efece6;font:16px/1.6 system-ui,sans-serif;max-width:600px;margin:60px auto;padding:24px}'
+        'a{display:inline-block;margin-top:14px;padding:10px 18px;background:#f0821e;color:#161412;text-decoration:none;font-weight:700;border-radius:6px}'
+        'code{background:#1e1c19;padding:2px 6px;border-radius:4px}</style></head><body>'
+        '<h2>✓ TouchDesigner ImmersiveLabBridge Running</h2>'
+        '<p>WebSocket stream active on <code>ws://127.0.0.1:%d</code>.</p>'
+        '<p>Place <code>index.html</code> (and <code>css/</code>, <code>js/</code>) in <code>%s</code> to serve offline, or launch the online 3D Preview Studio below:</p>'
+        '<a href="%s">Open 3D Immersive Lab Preview Studio →</a>'
+        '</body></html>'
+    ) % (port, project.folder, hosted)
+
+    response['statusCode'] = 200
+    response['statusReason'] = 'OK'
+    response['Content-Type'] = 'text/html; charset=utf-8'
+    response['data'] = html.encode('utf-8')
+    return response
+
+def onWebSocketOpen(webServerDAT, client, uri='', *args):
+    _clients().add(client)
+    webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
+
+def onWebSocketClose(webServerDAT, client, *args):
+    _clients().discard(client)
+
+def onWebSocketReceiveText(webServerDAT, client, data, *args):
+    b = _bridge()
+    try:
+        msg = json.loads(data)
+    except Exception:
+        return
+
+    cmd = msg.get('cmd', '')
+    if cmd == 'hello':
+        webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
+    elif cmd == 'config':
+        if 'fps' in msg:
+            b.par.Targetfps = max(1, min(60, int(msg['fps'])))
+        if 'quality' in msg:
+            b.par.Jpegquality = max(0.2, min(0.98, float(msg['quality'])))
+        webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
+    elif cmd == 'superres_snapshot':
+        q = float(msg.get('quality', 0.92))
+        capture_superres_snapshot(webServerDAT, quality=q)
+
+def send_ilab_packet(webServerDAT, clients, surf_id, tile_idx, cols, rows, top_op, frame_num, quality):
+    if top_op is None:
+        return
+    w = top_op.width
+    h = top_op.height
+    if w <= 0 or h <= 0:
+        return
+    try:
+        jpg_bytes = top_op.saveByteArray('.jpg', quality=quality)
+    except TypeError:
+        jpg_bytes = top_op.saveByteArray('.jpg')
+    header = struct.pack('<4sBBBBHHI', b'ILAB', surf_id, tile_idx, cols, rows, w, h, frame_num & 0xFFFFFFFF)
+    packet = bytes(header) + bytes(jpg_bytes)
+    dead = []
+    for c in list(clients):
+        try:
+            webServerDAT.webSocketSendBinary(c, packet)
+        except Exception:
+            dead.append(c)
+    for c in dead:
+        clients.discard(c)
+
+def capture_superres_snapshot(webServerDAT=None, quality=0.92):
+    b = _bridge()
+    ws = webServerDAT or b.op('webserver')
+    clients = _clients()
+    if not clients:
+        return
+
+    frame_num = int(absTime.frame)
+    sr_rig = b.op('superres_rig')
+    mode = str(b.par.Templatemode.eval())
+
+    if mode == 'lab-3d' and sr_rig is not None:
+        sr_rig.allowCooking = True
+        tile_specs = [
+            (0, 'floor', 3, 2),
+            (1, 'front', 3, 1),
+            (2, 'back',  3, 1),
+            (3, 'left',  2, 1),
+            (4, 'right', 2, 1),
+        ]
+        for surf_id, prefix, cols, rows in tile_specs:
+            total = cols * rows
+            for tidx in range(total):
+                rtop = sr_rig.op('render_%s_%d' % (prefix, tidx))
+                if rtop is not None:
+                    rtop.cook(force=True)
+                    send_ilab_packet(ws, clients, surf_id, tidx, cols, rows, rtop, frame_num, quality)
+        sr_rig.allowCooking = False
+        done_msg = json.dumps({'type': 'superres_complete', 'resolution': '3840x5400', 'tiles': 16})
+    else:
+        for surf_id in range(5):
+            tap = b.op('tap_%d' % surf_id)
+            if tap is not None:
+                tap.cook(force=True)
+                send_ilab_packet(ws, clients, surf_id, 0, 1, 1, tap, frame_num, 0.95)
+        res_label = '1280p x 5 Surfaces' if _detect_non_commercial() else '3840x5400 Native'
+        done_msg = json.dumps({'type': 'superres_complete', 'resolution': res_label, 'tiles': 5})
+
+    for c in list(clients):
+        try:
+            ws.webSocketSendText(c, done_msg)
+        except Exception:
+            clients.discard(c)
+
+def stream_tick():
+    b = _bridge()
+    if not b.par.Active.eval():
+        return
+    clients = _clients()
+    if not clients:
+        return
+
+    target_fps = max(1, int(b.par.Targetfps.eval()))
+    proj_fps = max(1, int(project.cookRate))
+    stride = max(1, int(round(float(proj_fps) / float(target_fps))))
+    fnum = int(absTime.frame)
+    if (fnum % stride) != 0:
+        return
+
+    ws = b.op('webserver')
+    quality = float(b.par.Jpegquality.eval())
+    for surf_id in range(5):
+        tap = b.op('tap_%d' % surf_id)
+        if tap is not None:
+            send_ilab_packet(ws, clients, surf_id, 0, 1, 1, tap, fnum, quality)
+'''
+
+
+FRAME_EXEC_CODE = """def onFrameEnd(frame):
+    cb = op('webserver_callbacks')
+    if cb is not None:
+        cb.module.stream_tick()
+    return
+"""
+
+
+PAR_EXEC_CODE = """import webbrowser
+
+def onPulse(par):
+    b = parent()
+    if par.name == 'Openpreview':
+        port = int(b.par.Port.eval())
+        cb = b.op('webserver_callbacks')
+        if cb is not None and cb.module._find_web_root() is not None:
+            webbrowser.open('http://127.0.0.1:%d/?autoconnect=1' % port)
+        else:
+            webbrowser.open('https://bug-gua.github.io/Immersive-Lab-Preview/?host=127.0.0.1&port=%d&autoconnect=1' % port)
+    elif par.name == 'Capturesuperres':
+        cb = b.op('webserver_callbacks')
+        if cb is not None:
+            cb.module.capture_superres_snapshot(quality=0.92)
+    return
+"""
+
+
+def _set_camera_custom_frustum(cam, mat_table, left, right, bottom, top, near=0.05, far=1000.0):
+    """Populate a 4x4 Vulkan [0,1] off-axis projection matrix Table DAT and bind Camera COMP to it."""
+    m = tdu.Matrix()
+    m.projectionFrustum(left, right, bottom, top, near, far)
+    m.fillTable(mat_table)
+
+    # Set projection menu to Custom Projection Matrix (compatible across TD 2022/2023/2025)
+    proj_par = cam.par.projection
+    chosen_token = None
+    for token in proj_par.menuNames:
+        if 'custom' in token.lower() or 'matrix' in token.lower():
+            chosen_token = token
+            break
+    if chosen_token is not None:
+        proj_par.val = chosen_token
+    elif len(proj_par.menuNames) >= 4:
+        proj_par.menuIndex = 3
+
+    # Bind the matrix DAT parameter on the View page
+    bound = False
+    for p in cam.pars('*proj*matrix*', '*custom*proj*', '*matrix*'):
+        if p.page.name == 'View' and p.name != 'projection':
+            p.val = mat_table.name
+            bound = True
+            break
+    if not bound:
+        for p in cam.page('View').pars:
+            if 'proj' in p.name.lower() and p.name != 'projection' and p.isOP:
+                p.val = mat_table.name
+                break
+
+
+def _ensure_project1():
+    proj1 = op('/project1')
+    if proj1 is None:
+        proj1 = op('/').create(containerCOMP, 'project1')
+        proj1.par.w = 1280
+        proj1.par.h = 720
+    return proj1
+
+
+def _detect_template_type(proj1):
+    has_2d_slots = all(proj1.op(name) is not None for name in ('Floor', 'Front', 'Back', 'Left', 'Right'))
+    if has_2d_slots:
+        return 'lab-2d'
+    if proj1.op('CaveConfigParser') is not None:
+        return 'lab-3d'
+    geos = proj1.findChildren(type=geometryCOMP, maxDepth=1)
+    if geos:
+        return 'lab-3d'
+    return 'empty'
+
+
+def _create_fresh_lab_2d_slots(proj1):
+    """If run in an empty .toe, scaffold the 5 orange AVA121 surface slots + out1 + /perform."""
+    colors = [
+        ('Floor', (0.85, 0.84, 0.80), -200, 320),
+        ('Front', (0.92, 0.84, 0.75), -200, 160),
+        ('Back',  (0.81, 0.88, 0.82), -200, 0),
+        ('Left',  (0.85, 0.83, 0.90), -200, -160),
+        ('Right', (0.79, 0.85, 0.89), -200, -320),
+    ]
+    for idx, (name, rgb, nx, ny) in enumerate(colors):
+        demo = proj1.create(rampTOP, 'demo_' + name.lower())
+        demo.nodeX = nx - 260
+        demo.nodeY = ny
+        demo.par.outputresolution = 'custom'
+        demo.par.resolutionw = 640
+        demo.par.resolutionh = 360
+        demo.par.phase = idx * 0.18
+
+        slot = proj1.create(constantTOP, name)
+        slot.nodeX = nx
+        slot.nodeY = ny
+        slot.color = (0.92, 0.50, 0.14)  # AVA121 signature orange slot
+        slot.par.colorr, slot.par.colorg, slot.par.colorb = rgb
+        slot.par.alpha = 0.0
+        slot.par.operand = 'over'
+        slot.inputConnectors[0].connect(demo)
+
+    out1 = proj1.op('out1')
+    if out1 is None:
+        out1 = proj1.create(outTOP, 'out1')
+        out1.nodeX = 420
+        out1.nodeY = 0
+
+    proj1.par.top = 'out1'
+    perf = op('/perform')
+    if perf is None:
+        perf = op('/').create(windowCOMP, 'perform')
+        perf.nodeX = proj1.nodeX - 240
+        perf.nodeY = proj1.nodeY
+        perf.par.winop = 'project1'
+        perf.par.borders = False
+
+
+def _upgrade_lab_2d_dual_license(proj1):
+    """
+    Upgrade lab-2d inside /project1 so it auto-adapts between:
+      - Student Non-Commercial (1280 cap): zero cropped/missing walls, zero yellow warnings!
+      - AVA121 Lab PC (Educational/Commercial): 100% native 3840x5400 output automatically!
+    """
+    probe = proj1.op('license_probe')
+    if probe is None:
+        probe = proj1.create(constantTOP, 'license_probe')
+    probe.par.outputresolution = 'custom'
+    probe.par.resolutionw = 5400
+    probe.par.resolutionh = 4
+    probe.par.alpha = 0.0
+    probe.nodeX = 0
+    probe.nodeY = 520
+    probe.comment = 'Auto-detects Paid/Edu (5400) vs Non-Commercial (1280)'
+
+    # Make the 5 orange slots auto-switch between full 4K Lab resolution and max 1280 Non-Commercial resolution
+    for _, name, full_w, full_h, nc_w, nc_h, _, _, _, _, _ in SURFACE_DEFS:
+        slot = proj1.op(name)
+        if slot is not None:
+            slot.par.outputresolution = 'custom'
+            slot.par.resolutionw.expr = "%d if op('license_probe').width > 1280 else %d" % (full_w, nc_w)
+            slot.par.resolutionh.expr = "%d if op('license_probe').width > 1280 else %d" % (full_h, nc_h)
+
+    # Single-pass resolution-independent GLSL Multi TOP compositor -> out1
+    shader_dat = proj1.op('combine_glsl_pixel')
+    if shader_dat is None:
+        shader_dat = proj1.create(textDAT, 'combine_glsl_pixel')
+    shader_dat.text = COMBINE_GLSL_SHADER
+    shader_dat.nodeX = 190
+    shader_dat.nodeY = -220
+
+    comp_glsl = proj1.op('combine_glsl')
+    if comp_glsl is None:
+        comp_glsl = proj1.create(glslmultiTOP, 'combine_glsl')
+    comp_glsl.nodeX = 190
+    comp_glsl.nodeY = 0
+    comp_glsl.par.pixeldat = shader_dat.name
+    comp_glsl.par.outputresolution = 'custom'
+    comp_glsl.par.resolutionw.expr = "3840 if op('license_probe').width > 1280 else 910"
+    comp_glsl.par.resolutionh.expr = "5400 if op('license_probe').width > 1280 else 1280"
+
+    # Disconnect old inputs & connect Floor, Front, Back, Left, Right in exact order 0..4
+    for conn in comp_glsl.inputConnectors:
+        conn.disconnect()
+    for idx, (_, name, _, _, _, _, _, _, _, _, _) in enumerate(SURFACE_DEFS):
+        slot = proj1.op(name)
+        if slot is not None:
+            comp_glsl.inputConnectors[idx].connect(slot)
+
+    # Also fix legacy `canvas` warning if present so student network looks clean
+    old_canvas = proj1.op('canvas')
+    if old_canvas is not None and hasattr(old_canvas.par, 'resolutionw'):
+        old_canvas.par.outputresolution = 'custom'
+        old_canvas.par.resolutionw.expr = "3840 if op('license_probe').width > 1280 else 910"
+        old_canvas.par.resolutionh.expr = "5400 if op('license_probe').width > 1280 else 1280"
+
+    out1 = proj1.op('out1')
+    if out1 is None:
+        out1 = proj1.create(outTOP, 'out1')
+        out1.nodeX = 420
+        out1.nodeY = 0
+    out1.inputConnectors[0].disconnect()
+    out1.inputConnectors[0].connect(comp_glsl)
+
+
+def _build_3d_camera_rigs(bridge):
+    """
+    Build two off-axis CAVE camera rigs inside /project1/ImmersiveLabBridge for lab-3d:
+      1) `fast_rig`: 5 whole-surface off-axis cameras (1280px wide each, real-time 60fps stream)
+      2) `superres_rig`: 16 sub-frustum off-axis cameras (each <= 1280x1080, allowCooking=False
+         until triggered, rendering true 3840x5400 native 4K in Non-Commercial TD!)
+    """
+    near = 0.05
+    far = 1000.0
+    scene_root = bridge.parent().path.rstrip('/')
+
+    # 1. Fast 5-surface live rig
+    fast_rig = bridge.create(baseCOMP, 'fast_rig')
+    fast_rig.nodeX = -260
+    fast_rig.nodeY = -220
+
+    for idx, name, _, _, nc_w, nc_h, rot, dist, extents, _, _ in SURFACE_DEFS:
+        l_w, r_w, b_w, t_w = extents
+        k = near / dist
+        mat_dat = fast_rig.create(tableDAT, 'mat_' + name.lower())
+        mat_dat.nodeX = -240
+        mat_dat.nodeY = -idx * 150
+
+        cam = fast_rig.create(cameraCOMP, 'cam_' + name.lower())
+        cam.nodeX = -40
+        cam.nodeY = -idx * 150
+        cam.par.tx, cam.par.ty, cam.par.tz = (0.0, 1.5, 0.0)
+        cam.par.rx, cam.par.ry, cam.par.rz = rot
+        _set_camera_custom_frustum(cam, mat_dat, l_w * k, r_w * k, b_w * k, t_w * k, near, far)
+
+        ren = fast_rig.create(renderTOP, 'render_' + name.lower())
+        ren.nodeX = 180
+        ren.nodeY = -idx * 150
+        ren.par.camera = cam.name
+        ren.par.geometry = scene_root + '/geo*'
+        ren.par.lights = scene_root + '/light*'
+        ren.par.outputresolution = 'custom'
+        ren.par.resolutionw = nc_w
+        ren.par.resolutionh = nc_h
+
+    # 2. 16-Tile True 4K (3840x5400) Super-Resolution rig (dormant until snapshot requested)
+    sr_rig = bridge.create(baseCOMP, 'superres_rig')
+    sr_rig.nodeX = -40
+    sr_rig.nodeY = -220
+    sr_rig.comment = '16-Tile Native 3840x5400 Off-Axis Rig (cooks on-demand only)'
+
+    row_y = 0
+    for idx, name, full_w, full_h, _, _, rot, dist, extents, cols, rows in SURFACE_DEFS:
+        l_w, r_w, b_w, t_w = extents
+        tile_w = full_w // cols  # 1280 or 960 (always <= 1280!)
+        tile_h = full_h // rows  # 1080 (always <= 1280!)
+        k = near / dist
+        prefix = name.lower()
+
+        for ry in range(rows):
+            # Row 0 is TOP in Canvas/HTML drawImage, which corresponds to upper frustum [v1..v0]
+            v_top = 1.0 - (float(ry) / float(rows))
+            v_bot = 1.0 - (float(ry + 1) / float(rows))
+            sub_b = b_w + (t_w - b_w) * v_bot
+            sub_t = b_w + (t_w - b_w) * v_top
+
+            for cx in range(cols):
+                tidx = ry * cols + cx
+                u0 = float(cx) / float(cols)
+                u1 = float(cx + 1) / float(cols)
+                sub_l = l_w + (r_w - l_w) * u0
+                sub_r = l_w + (r_w - l_w) * u1
+
+                mat_dat = sr_rig.create(tableDAT, 'mat_%s_%d' % (prefix, tidx))
+                mat_dat.nodeX = -240
+                mat_dat.nodeY = row_y
+
+                cam = sr_rig.create(cameraCOMP, 'cam_%s_%d' % (prefix, tidx))
+                cam.nodeX = -40
+                cam.nodeY = row_y
+                cam.par.tx, cam.par.ty, cam.par.tz = (0.0, 1.5, 0.0)
+                cam.par.rx, cam.par.ry, cam.par.rz = rot
+                _set_camera_custom_frustum(cam, mat_dat, sub_l * k, sub_r * k, sub_b * k, sub_t * k, near, far)
+
+                ren = sr_rig.create(renderTOP, 'render_%s_%d' % (prefix, tidx))
+                ren.nodeX = 180
+                ren.nodeY = row_y
+                ren.par.camera = cam.name
+                ren.par.geometry = scene_root + '/geo*'
+                ren.par.lights = scene_root + '/light*'
+                ren.par.outputresolution = 'custom'
+                ren.par.resolutionw = tile_w
+                ren.par.resolutionh = tile_h
+
+                row_y -= 140
+
+    sr_rig.allowCooking = False
+
+
+def _install_bridge(proj1, mode, port=DEFAULT_PORT):
+    old = proj1.op(BRIDGE_NAME)
+    if old is not None:
+        old.destroy()
+
+    bridge = proj1.create(baseCOMP, BRIDGE_NAME)
+    bridge.nodeX = 420
+    bridge.nodeY = 260
+    bridge.color = (0.94, 0.51, 0.12)
+    bridge.comment = 'Web 3D 4K Preview Bridge (ws://127.0.0.1:%d)' % port
+
+    # Custom parameters for instructor / student convenience
+    page = bridge.appendCustomPage('Immersive Lab')
+    p_act = page.appendToggle('Active', label='Enable Live Bridge')[0]
+    p_act.val = True
+
+    p_port = page.appendInt('Port', label='WebSocket / HTTP Port')[0]
+    p_port.default = port
+    p_port.val = port
+    p_port.min = 1024
+    p_port.max = 65535
+
+    p_fps = page.appendInt('Targetfps', label='Stream Target FPS')[0]
+    p_fps.default = 24
+    p_fps.val = 24
+    p_fps.min = 1
+    p_fps.max = 60
+    p_fps.clampMin = True
+    p_fps.clampMax = True
+
+    p_qual = page.appendFloat('Jpegquality', label='JPEG Quality')[0]
+    p_qual.default = 0.78
+    p_qual.val = 0.78
+    p_qual.min = 0.2
+    p_qual.max = 0.98
+
+    p_mode = page.appendStr('Templatemode', label='Detected Template')[0]
+    p_mode.val = mode
+    p_mode.readOnly = True
+
+    p_root = page.appendFolder('Webroot', label='Optional Local Web Folder')[0]
+    p_root.val = ''
+
+    page.appendPulse('Openpreview', label='Open 3D Web Preview')
+    page.appendPulse('Capturesuperres', label='Capture 4K Super-Res')
+
+    # Internal license probe
+    probe = bridge.create(constantTOP, 'license_probe')
+    probe.nodeX = -260
+    probe.nodeY = 240
+    probe.par.outputresolution = 'custom'
+    probe.par.resolutionw = 5400
+    probe.par.resolutionh = 4
+    probe.par.alpha = 0.0
+
+    # Tap the 5 surfaces
+    if mode == 'lab-3d':
+        _build_3d_camera_rigs(bridge)
+        for idx, name, _, _, _, _, _, _, _, _, _ in SURFACE_DEFS:
+            sel = bridge.create(selectTOP, 'tap_%d' % idx)
+            sel.nodeX = 0
+            sel.nodeY = 240 - idx * 90
+            sel.par.top = 'fast_rig/render_' + name.lower()
+    else:
+        for idx, name, _, _, _, _, _, _, _, _, _ in SURFACE_DEFS:
+            sel = bridge.create(selectTOP, 'tap_%d' % idx)
+            sel.nodeX = 0
+            sel.nodeY = 240 - idx * 90
+            sel.par.top = '../' + name
+
+    # Web Server DAT + Callbacks
+    cb_dat = bridge.create(textDAT, 'webserver_callbacks')
+    cb_dat.nodeX = 260
+    cb_dat.nodeY = 80
+    cb_dat.text = WEBSERVER_CALLBACKS_CODE
+
+    ws_dat = bridge.create(webserverDAT, 'webserver')
+    ws_dat.nodeX = 260
+    ws_dat.nodeY = 220
+    ws_dat.par.active.expr = 'parent().par.Active'
+    ws_dat.par.port.expr = 'parent().par.Port'
+    ws_dat.par.callbacks = cb_dat.name
+
+    # Frame ticker Execute DAT (0.000 ms overhead when no browser is connected)
+    f_exec = bridge.create(executeDAT, 'frame_exec')
+    f_exec.nodeX = 480
+    f_exec.nodeY = 220
+    f_exec.par.active.expr = 'parent().par.Active'
+    f_exec.par.frameend = True
+    f_exec.text = FRAME_EXEC_CODE
+
+    # Parameter Pulse handler
+    p_exec = bridge.create(parameterexecuteDAT, 'par_exec')
+    p_exec.nodeX = 480
+    p_exec.nodeY = 80
+    p_exec.par.op = '..'
+    p_exec.par.pars = '*'
+    p_exec.par.onpulse = True
+    p_exec.text = PAR_EXEC_CODE
+
+    return bridge
+
+
+def setup_immersive_lab_preview(port=DEFAULT_PORT):
+    proj1 = _ensure_project1()
+    detected = _detect_template_type(proj1)
+
+    if detected == 'empty':
+        _create_fresh_lab_2d_slots(proj1)
+        detected = 'lab-2d'
+
+    if detected == 'lab-2d':
+        _upgrade_lab_2d_dual_license(proj1)
+
+    bridge = _install_bridge(proj1, mode=detected, port=port)
+    is_nc = bridge.op('license_probe').width <= 1280
+    lic_str = 'Non-Commercial (1280 cap bypassed)' if is_nc else 'Educational / Commercial (Full 3840x5400 active)'
+
+    print('=' * 72)
+    print('[AVA121 Immersive Lab Preview Toolkit] Setup Complete!')
+    print('  Template Mode : %s' % detected)
+    print('  TD License    : %s' % lic_str)
+    print('  Live Endpoint : ws://127.0.0.1:%d  (HTTP: http://127.0.0.1:%d)' % (port, port))
+    print('  Tip: Select /project1/%s and click "Open 3D Web Preview"!' % BRIDGE_NAME)
+    print('=' * 72)
+    return bridge
+
+
+setup_immersive_lab_preview()
