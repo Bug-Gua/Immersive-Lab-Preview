@@ -18,7 +18,11 @@
     videos: [], // active HTMLVideoElements for synchronized transport
     isPlaying: true,
     objectUrls: [],
-    surfaceMeta: {}, // surfaceId -> { filename, width, height, warning, okText }
+    surfaceMeta: {}, // surfaceId -> { filename, width, height, diag, isVideo, fileBytes }
+    surfaceErrors: {}, // surfaceId -> { key, params }
+    surfaceVideoBytes: {}, // surfaceId -> active/pending video byte size
+    surfaceLoadSeq: {}, // surfaceId -> monotonic sequence id
+    globalLimitError: null, // { key, params } | null
     livePausedFor4K: false
   };
 
@@ -27,6 +31,16 @@
 
   function t(key) {
     return (I18N[state.lang] && I18N[state.lang][key]) || I18N.zh[key] || key;
+  }
+
+  function fmt(key, params) {
+    let msg = t(key);
+    if (params) {
+      Object.keys(params).forEach(k => {
+        msg = msg.replace('{' + k + '}', String(params[k]));
+      });
+    }
+    return msg;
   }
 
   function el(id) {
@@ -195,17 +209,41 @@
     };
   }
 
+  function renderGlobalLimitAlert() {
+    const box = el('media-limit-alert');
+    if (!box) return;
+    if (!state.globalLimitError) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.hidden = false;
+    box.textContent = fmt(state.globalLimitError.key, state.globalLimitError.params);
+  }
+
+  function setGlobalLimitAlert(errObj) {
+    state.globalLimitError = errObj || null;
+    renderGlobalLimitAlert();
+  }
+
   function renderSlotMeta(surfaceId) {
     const meta = state.surfaceMeta[surfaceId];
+    const slotErr = state.surfaceErrors[surfaceId];
     const fnameEl = el('fname-' + surfaceId);
     const diagEl = el('diag-' + surfaceId);
     if (!fnameEl || !diagEl) return;
 
     if (!meta) {
       fnameEl.textContent = t('demoPattern');
-      diagEl.hidden = true;
-      diagEl.className = '';
-      diagEl.textContent = '';
+      if (slotErr) {
+        diagEl.hidden = false;
+        diagEl.className = 'slot-error';
+        diagEl.textContent = fmt(slotErr.key, slotErr.params);
+      } else {
+        diagEl.hidden = true;
+        diagEl.className = '';
+        diagEl.textContent = '';
+      }
       return;
     }
 
@@ -214,8 +252,16 @@
       meta.diag = evaluateAspectRatio(spec, meta.width, meta.height);
     }
 
-    fnameEl.textContent = meta.filename + (meta.width ? (' · ' + meta.width + '×' + meta.height) : '');
-    if (meta.diag && meta.diag.key) {
+    const durTag = (meta.isVideo && meta.durationSec > 0)
+      ? (' · ' + Math.round(meta.durationSec) + 's')
+      : '';
+    fnameEl.textContent = meta.filename + (meta.width ? (' · ' + meta.width + '×' + meta.height) : '') + durTag;
+
+    if (slotErr) {
+      diagEl.hidden = false;
+      diagEl.className = 'slot-error';
+      diagEl.textContent = fmt(slotErr.key, slotErr.params);
+    } else if (meta.diag && meta.diag.key) {
       let msg = t(meta.diag.key);
       if (meta.diag.target) {
         msg = msg.replace('{target}', meta.diag.target);
@@ -231,10 +277,82 @@
     }
   }
 
-  function loadMediaElementFromFile(file, onReady) {
+  function isVideoFile(file) {
+    return Boolean(file && (file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name)));
+  }
+
+  function validateFileSizeLimits(file, replaceSurfaceId) {
+    const limits = SPECS.mediaLimits || { maxVideoMB: 500, maxImageMB: 50, maxTotalVideoMB: 1800, maxDurationSec: 600 };
+    const isVideo = isVideoFile(file);
+    const sizeMB = file.size / (1024 * 1024);
+
+    if (isVideo) {
+      if (sizeMB > limits.maxVideoMB) {
+        return {
+          ok: false,
+          err: { key: 'errVideoSize', params: { size: Math.round(sizeMB), max: limits.maxVideoMB } }
+        };
+      }
+      if (replaceSurfaceId) {
+        let otherBytes = 0;
+        Object.keys(state.surfaceVideoBytes).forEach(sid => {
+          if (sid !== replaceSurfaceId) {
+            otherBytes += (state.surfaceVideoBytes[sid] || 0);
+          }
+        });
+        const totalMB = (otherBytes + file.size) / (1024 * 1024);
+        if (totalMB > limits.maxTotalVideoMB) {
+          return {
+            ok: false,
+            err: { key: 'errTotalVideoSize', params: { size: Math.round(totalMB), max: limits.maxTotalVideoMB } }
+          };
+        }
+      }
+    } else if (sizeMB > limits.maxImageMB) {
+      return {
+        ok: false,
+        err: { key: 'errImageSize', params: { size: Math.round(sizeMB), max: limits.maxImageMB } }
+      };
+    }
+
+    return { ok: true, isVideo: isVideo };
+  }
+
+  /**
+   * Returns the active video element with the LONGEST finite duration so the
+   * playable timeline always adapts to the longest uploaded video rather than videos[0].
+   */
+  function getMasterVideo() {
+    if (!state.videos.length) return null;
+    let best = state.videos[0];
+    let bestDur = (isFinite(best.duration) && best.duration > 0) ? best.duration : 0;
+    for (let i = 1; i < state.videos.length; i++) {
+      const v = state.videos[i];
+      const d = (isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+      if (d > bestDur) {
+        best = v;
+        bestDur = d;
+      }
+    }
+    return best;
+  }
+
+  function loadMediaElementFromFile(file, onReady, onError) {
+    const limits = SPECS.mediaLimits || { maxVideoMB: 500, maxImageMB: 50, maxTotalVideoMB: 1800, maxDurationSec: 600 };
+    const isVideo = isVideoFile(file);
     const url = URL.createObjectURL(file);
-    state.objectUrls.push(url);
-    const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name);
+
+    function failAndCleanup(videoEl, errObj) {
+      if (videoEl) {
+        try {
+          videoEl.pause();
+          videoEl.removeAttribute('src');
+          videoEl.load();
+        } catch (_) {}
+      }
+      try { URL.revokeObjectURL(url); } catch (_) {}
+      if (onError) onError(errObj);
+    }
 
     if (isVideo) {
       const video = document.createElement('video');
@@ -245,54 +363,141 @@
       video.crossOrigin = 'anonymous';
       video.preload = 'auto';
 
+      let settled = false;
+
       video.addEventListener('loadedmetadata', () => {
+        if (settled) return;
+        settled = true;
+        const dur = video.duration;
+        if (isFinite(dur) && dur > limits.maxDurationSec) {
+          failAndCleanup(video, {
+            key: 'errVideoDuration',
+            params: { dur: Math.round(dur), max: limits.maxDurationSec }
+          });
+          return;
+        }
+
+        state.objectUrls.push(url);
         const tex = new THREE.VideoTexture(video);
         tex.minFilter = THREE.LinearFilter;
         tex.magFilter = THREE.LinearFilter;
-        state.videos.push(video);
-        if (state.videos.length > 1) {
-          try { video.currentTime = state.videos[0].currentTime; } catch (_) {}
-        }
-        if (state.isPlaying) {
-          video.play().catch(() => {});
-        }
-        updateTransportVisibility();
-        onReady(tex, video, video.videoWidth, video.videoHeight, true);
+        onReady(tex, video, video.videoWidth, video.videoHeight, true, isFinite(dur) ? dur : 0, url);
       }, { once: true });
+
+      video.addEventListener('error', () => {
+        if (settled) return;
+        settled = true;
+        failAndCleanup(video, { key: 'errMediaDecode', params: { name: file.name } });
+      }, { once: true });
+
       video.load();
     } else {
       const img = new Image();
       img.onload = () => {
+        state.objectUrls.push(url);
         const tex = new THREE.Texture(img);
         tex.needsUpdate = true;
-        onReady(tex, img, img.naturalWidth, img.naturalHeight, false);
+        onReady(tex, img, img.naturalWidth, img.naturalHeight, false, 0, url);
+      };
+      img.onerror = () => {
+        failAndCleanup(null, { key: 'errMediaDecode', params: { name: file.name } });
       };
       img.src = url;
     }
   }
 
+  function registerActiveVideo(video) {
+    const prevMaster = getMasterVideo();
+    const prevTime = prevMaster ? (prevMaster.currentTime || 0) : 0;
+    state.videos.push(video);
+    if (prevMaster && isFinite(video.duration) && video.duration > 0) {
+      try {
+        video.currentTime = prevTime % video.duration;
+      } catch (_) {}
+    }
+    if (state.isPlaying) {
+      video.play().catch(() => {});
+    }
+    updateTransportVisibility();
+    syncVideoTimelineUI();
+  }
+
   function loadFileIntoSurface(surfaceId, file) {
     const spec = SPECS.surfaces.find(s => s.id === surfaceId);
-    if (!spec) return;
-    if (tdClient && tdClient.connected) tdClient.disconnect();
+    if (!spec || !file) return;
 
-    const surf = engine.getSurface(surfaceId);
-    if (surf && surf.mediaEl && surf.mediaEl.tagName === 'VIDEO') {
-      surf.mediaEl.pause();
-      state.videos = state.videos.filter(v => v !== surf.mediaEl);
-      updateTransportVisibility();
+    const sizeCheck = validateFileSizeLimits(file, surfaceId);
+    if (!sizeCheck.ok) {
+      state.surfaceErrors[surfaceId] = sizeCheck.err;
+      setGlobalLimitAlert(sizeCheck.err);
+      renderSlotMeta(surfaceId);
+      return;
     }
 
-    loadMediaElementFromFile(file, (tex, mediaEl, w, h) => {
-      engine.setSurfaceTexture(surfaceId, tex, mediaEl, 'media', w, h);
-      state.surfaceMeta[surfaceId] = {
-        filename: file.name,
-        width: w,
-        height: h,
-        diag: evaluateAspectRatio(spec, w, h)
-      };
-      renderSlotMeta(surfaceId);
-    });
+    if (tdClient && tdClient.connected) tdClient.disconnect();
+    setGlobalLimitAlert(null);
+    delete state.surfaceErrors[surfaceId];
+
+    const prevCommittedBytes = (state.surfaceMeta[surfaceId] && state.surfaceMeta[surfaceId].isVideo)
+      ? (state.surfaceMeta[surfaceId].fileBytes || 0)
+      : 0;
+    state.surfaceVideoBytes[surfaceId] = sizeCheck.isVideo ? file.size : 0;
+
+    const seq = (state.surfaceLoadSeq[surfaceId] || 0) + 1;
+    state.surfaceLoadSeq[surfaceId] = seq;
+
+    loadMediaElementFromFile(
+      file,
+      (tex, mediaEl, w, h, isVideo, durationSec, blobUrl) => {
+        if (state.surfaceLoadSeq[surfaceId] !== seq) {
+          if (isVideo && mediaEl) {
+            try { mediaEl.pause(); mediaEl.removeAttribute('src'); mediaEl.load(); } catch (_) {}
+          }
+          tex.dispose();
+          try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+          return;
+        }
+
+        // Cleanly retire previous video on this surface only after the new media validated
+        const surf = engine.getSurface(surfaceId);
+        if (surf && surf.mediaEl && surf.mediaEl.tagName === 'VIDEO') {
+          try {
+            surf.mediaEl.pause();
+            surf.mediaEl.removeAttribute('src');
+            surf.mediaEl.load();
+          } catch (_) {}
+          state.videos = state.videos.filter(v => v !== surf.mediaEl);
+        }
+
+        if (isVideo) {
+          registerActiveVideo(mediaEl);
+        } else {
+          updateTransportVisibility();
+          syncVideoTimelineUI();
+        }
+
+        engine.setSurfaceTexture(surfaceId, tex, mediaEl, 'media', w, h);
+        delete state.surfaceErrors[surfaceId];
+        state.surfaceVideoBytes[surfaceId] = isVideo ? file.size : 0;
+        state.surfaceMeta[surfaceId] = {
+          filename: file.name,
+          width: w,
+          height: h,
+          isVideo: isVideo,
+          fileBytes: file.size,
+          durationSec: durationSec,
+          diag: evaluateAspectRatio(spec, w, h)
+        };
+        renderSlotMeta(surfaceId);
+      },
+      errObj => {
+        if (state.surfaceLoadSeq[surfaceId] !== seq) return;
+        state.surfaceVideoBytes[surfaceId] = prevCommittedBytes;
+        state.surfaceErrors[surfaceId] = errObj;
+        setGlobalLimitAlert(errObj);
+        renderSlotMeta(surfaceId);
+      }
+    );
   }
 
   function handleBatchFiles(fileList) {
@@ -334,22 +539,54 @@
   /* ---------------- Master Atlas (3840×5400) & 360° Equirectangular ---------------- */
 
   function loadMasterAtlasFile(file) {
+    const infoEl = el('atlas-file-info');
+    const sizeCheck = validateFileSizeLimits(file, null);
+    if (!sizeCheck.ok) {
+      infoEl.textContent = fmt(sizeCheck.err.key, sizeCheck.err.params);
+      infoEl.style.color = 'var(--bad)';
+      return;
+    }
     if (tdClient && tdClient.connected) tdClient.disconnect();
-    cleanupVideos();
-    loadMediaElementFromFile(file, (tex, mediaEl, w, h) => {
-      engine.setMasterAtlasSource(tex, mediaEl);
-      el('atlas-file-info').textContent = file.name + ' · ' + w + '×' + h + ' px';
-    });
+    loadMediaElementFromFile(
+      file,
+      (tex, mediaEl, w, h, isVideo) => {
+        cleanupVideos();
+        if (isVideo) registerActiveVideo(mediaEl);
+        engine.setMasterAtlasSource(tex, mediaEl);
+        infoEl.style.color = '';
+        infoEl.textContent = file.name + ' · ' + w + '×' + h + ' px';
+      },
+      errObj => {
+        infoEl.textContent = fmt(errObj.key, errObj.params);
+        infoEl.style.color = 'var(--bad)';
+      }
+    );
   }
 
   function loadEquirectFile(file) {
+    const infoEl = el('equirect-file-info');
+    const sizeCheck = validateFileSizeLimits(file, null);
+    if (!sizeCheck.ok) {
+      infoEl.textContent = fmt(sizeCheck.err.key, sizeCheck.err.params);
+      infoEl.style.color = 'var(--bad)';
+      return;
+    }
     if (tdClient && tdClient.connected) tdClient.disconnect();
-    cleanupVideos();
-    loadMediaElementFromFile(file, (tex, mediaEl, w, h) => {
-      engine.setEquirectSource(tex, mediaEl);
-      el('equirect-file-info').textContent = file.name + ' · ' + w + '×' + h + ' px (360°)';
-      el('equirect-yaw-row').hidden = false;
-    });
+    loadMediaElementFromFile(
+      file,
+      (tex, mediaEl, w, h, isVideo) => {
+        cleanupVideos();
+        if (isVideo) registerActiveVideo(mediaEl);
+        engine.setEquirectSource(tex, mediaEl);
+        infoEl.style.color = '';
+        infoEl.textContent = file.name + ' · ' + w + '×' + h + ' px (360°)';
+        el('equirect-yaw-row').hidden = false;
+      },
+      errObj => {
+        infoEl.textContent = fmt(errObj.key, errObj.params);
+        infoEl.style.color = 'var(--bad)';
+      }
+    );
   }
 
   /* ---------------- Synchronized Multi-Video Transport ---------------- */
@@ -361,10 +598,15 @@
   function togglePlayPause() {
     state.isPlaying = !state.isPlaying;
     el('btn-play-pause').textContent = state.isPlaying ? '⏸' : '▶';
-    const refTime = state.videos[0] ? state.videos[0].currentTime : 0;
+    const master = getMasterVideo();
+    const refTime = master ? (master.currentTime || 0) : 0;
     state.videos.forEach(v => {
       try {
-        if (Math.abs(v.currentTime - refTime) > 0.08) v.currentTime = refTime;
+        const vDur = (isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+        const expected = (v === master || !vDur) ? refTime : (refTime % vDur);
+        let drift = Math.abs((v.currentTime || 0) - expected);
+        if (vDur > 0) drift = Math.min(drift, Math.abs(vDur - drift));
+        if (drift > 0.12) v.currentTime = expected;
         if (state.isPlaying) v.play().catch(() => {});
         else v.pause();
       } catch (_) {}
@@ -372,10 +614,10 @@
   }
 
   function syncVideoTimelineUI() {
-    if (!state.videos.length) return;
-    const primary = state.videos[0];
-    const dur = primary.duration || 0;
-    const cur = primary.currentTime || 0;
+    const master = getMasterVideo();
+    if (!master) return;
+    const dur = master.duration || 0;
+    const cur = master.currentTime || 0;
     if (dur > 0 && isFinite(dur)) {
       el('video-scrub').value = String(Math.round((cur / dur) * 1000));
       el('video-time').textContent = cur.toFixed(1) + 's / ' + dur.toFixed(0) + 's';
@@ -574,6 +816,7 @@
       }
     });
     SPECS.surfaces.forEach(s => renderSlotMeta(s.id));
+    renderGlobalLimitAlert();
     el('btn-lang').textContent = (state.lang === 'zh') ? 'EN' : '中文';
     if (!tdClient.connected) {
       el('status-text').textContent = t('statusIdle');
@@ -641,11 +884,21 @@
     // Reset calibration pattern
     el('btn-reset-demo').addEventListener('click', () => {
       if (tdClient && tdClient.connected) tdClient.disconnect();
+      SPECS.surfaces.forEach(s => {
+        state.surfaceLoadSeq[s.id] = (state.surfaceLoadSeq[s.id] || 0) + 1;
+      });
       cleanupVideos();
       revokeTrackedUrls();
       state.surfaceMeta = {};
+      state.surfaceErrors = {};
+      state.surfaceVideoBytes = {};
+      setGlobalLimitAlert(null);
       state.livePausedFor4K = false;
       el('td-superres-banner').hidden = true;
+      el('atlas-file-info').style.color = '';
+      el('atlas-file-info').textContent = 'Floor + Front + Back + Left/Right';
+      el('equirect-file-info').style.color = '';
+      el('equirect-file-info').textContent = 'Sweet Spot (0, 1.5, 0) → 5 Walls';
       engine.resetAllToCalibration();
       SPECS.surfaces.forEach(s => renderSlotMeta(s.id));
     });
@@ -691,17 +944,31 @@
       engine.setEquirectYaw(deg);
     });
 
-    // Video Transport
+    // Video Transport (adapts automatically to the longest uploaded video's duration)
     el('btn-play-pause').addEventListener('click', togglePlayPause);
     el('btn-restart-video').addEventListener('click', () => {
       state.videos.forEach(v => { try { v.currentTime = 0; } catch (_) {} });
+      syncVideoTimelineUI();
     });
     el('video-scrub').addEventListener('input', ev => {
-      if (!state.videos.length) return;
-      const dur = state.videos[0].duration || 0;
+      const master = getMasterVideo();
+      if (!master) return;
+      const dur = master.duration || 0;
       if (dur > 0 && isFinite(dur)) {
-        const targetT = (parseInt(ev.target.value, 10) / 1000) * dur;
-        state.videos.forEach(v => { try { v.currentTime = targetT; } catch (_) {} });
+        const frac = Math.min(1, Math.max(0, parseInt(ev.target.value, 10) / 1000));
+        const rawTarget = frac * dur;
+        const clampedMasterT = Math.min(rawTarget, Math.max(0, dur - 0.01));
+        state.videos.forEach(v => {
+          try {
+            const vDur = (isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+            if (v === master || !vDur || Math.abs(vDur - dur) < 0.02) {
+              v.currentTime = Math.min(clampedMasterT, Math.max(0, (vDur || dur) - 0.01));
+            } else {
+              v.currentTime = rawTarget % vDur;
+            }
+          } catch (_) {}
+        });
+        syncVideoTimelineUI();
       }
     });
 

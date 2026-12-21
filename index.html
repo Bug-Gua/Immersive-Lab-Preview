@@ -46,16 +46,17 @@
       <section class="panel-section" id="sec-media">
         <div class="section-head">
           <h2 data-i18n="secSurfaces">五面独立高分素材 (突破 TD 1280 限制)</h2>
-          <button type="button" class="btn btn-subtle" id="btn-reset-demo" data-i18n="btnResetDemo">恢复校准测试图</button>
+          <button type="button" class="btn btn-subtle btn-danger" id="btn-reset-demo" data-i18n="btnResetDemo">恢复校准测试图</button>
         </div>
         <p class="hint-text" data-i18n="hintSurfaces">无论视频/图片是横屏或竖屏、任意分辨率，默认均保持原比例最大化 Fit 适应每面物理墙壁而不拉伸变形。</p>
 
-        <div class="toggle-grid" style="align-items:center;margin-bottom:10px" role="group" aria-label="Surface Fit Mode">
-          <span style="font-size:0.75rem;color:var(--ink-muted);font-weight:600;margin-right:2px" data-i18n="fitLabel">画面适配:</span>
+        <div class="fit-mode-row" role="group" aria-label="Surface Fit Mode">
           <button type="button" class="pill" data-fit="fit" aria-pressed="true" data-i18n="fitContain">等比适应 Fit</button>
           <button type="button" class="pill" data-fit="cover" aria-pressed="false" data-i18n="fitCover">等比裁切 Cover</button>
           <button type="button" class="pill" data-fit="stretch" aria-pressed="false" data-i18n="fitStretch">拉伸铺满 Stretch</button>
         </div>
+
+        <div id="media-limit-alert" class="media-limit-alert" hidden></div>
 
         <div class="batch-dropzone" id="batch-dropzone" role="button" tabindex="0">
           <strong data-i18n="batchTitle">拖入多个视频 / 图片或点击批量选择</strong>

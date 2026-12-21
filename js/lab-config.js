@@ -17,6 +17,12 @@
       width: 3840,
       height: 5400
     },
+    mediaLimits: {
+      maxVideoMB: 500,        // Single surface/master video file cap (500 MB)
+      maxImageMB: 50,         // Single static image file cap (50 MB)
+      maxTotalVideoMB: 1800,  // Combined 5-wall active video memory budget (1.8 GB)
+      maxDurationSec: 600     // Max playable video duration (10 minutes = 600s)
+    },
     // Order matches binary protocol surface_id (0..4) and top-to-bottom 3840x5400 layout
     surfaces: [
       {
@@ -168,7 +174,7 @@
       secSurfaces: '五面独立高分素材 (突破 TD 1280 限制)',
       hintSurfaces: '无论视频/图片是横屏或竖屏、任意分辨率，默认均保持原比例最大化 Fit 适应每面物理墙壁而不拉伸变形。',
       batchTitle: '拖入多个视频 / 图片或点击批量选择',
-      batchSub: '文件名含 floor / front / back / left / right 将自动归位',
+      batchSub: '单视频 ≤500MB / ≤10分钟 · 文件名含 floor/front/back/left/right 自动归位',
       btnResetDemo: '恢复校准测试图',
       secTdLive: 'TouchDesigner 实时桥接 (Non-Commercial 兼容)',
       hintTdLive: '配合仓库中的 td/immersive_lab_toolkit.py，无需付费授权即可分路抓取 5 个 1280p 画面，或对 lab-3d 开启 16 分块原生 3840×5400 超分渲染。',
@@ -202,7 +208,12 @@
       warn1080Stretch: '当前为拉伸模式且比例 3.56:1 (如 3840×1080)：上墙会被纵向拉长约 18.5%！建议切换为「等比适应 Fit」或制作 3:1 素材。',
       warnOtherRatio: '当前为拉伸模式，素材比例与墙面物理比例 ({target}) 不一致，画面将变形。',
       ratioOk3to1: '✓ 3:1 物理防拉伸比例正确',
-      ratioOk: '✓ 比例匹配'
+      ratioOk: '✓ 比例匹配',
+      errVideoSize: '✕ 视频过大 ({size}MB)：单个视频上限 {max}MB，请压缩为 H.264 MP4 以保障五面流畅同播。',
+      errImageSize: '✕ 图片过大 ({size}MB)：单张图片上限 {max}MB。',
+      errTotalVideoSize: '✕ 五面视频总大小将达 {size}MB（上限 {max}MB），请适当降低视频码率以免显存卡顿。',
+      errVideoDuration: '✕ 视频时长 ({dur}s) 超出上限 {max}s (10分钟)，请裁剪片段后再上传。',
+      errMediaDecode: '✕ 无法解码该媒体文件 ({name})，请转换为标准 H.264 MP4 / WebM 或 PNG / JPG。'
     },
     en: {
       appTitle: 'Immersive Lab 4K Preview',
@@ -217,7 +228,7 @@
       secSurfaces: '5 High-Res Surface Slots (Bypasses TD 1280 Cap)',
       hintSurfaces: 'Landscape or portrait videos/images of any resolution automatically Fit each physical wall while preserving their original aspect ratio.',
       batchTitle: 'Drop 5 videos/images here or click to browse',
-      batchSub: 'Files named floor / front / back / left / right auto-assign',
+      batchSub: 'Video ≤500MB / ≤10min · floor/front/back/left/right auto-assign',
       btnResetDemo: 'Reset Test Pattern',
       secTdLive: 'TouchDesigner Live Bridge (Non-Commercial Ready)',
       hintTdLive: 'Use td/immersive_lab_toolkit.py inside free TD to stream all 5 surfaces at 1280p each, or trigger 16-tile native 3840×5400 Super-Res rendering for lab-3d.',
@@ -242,7 +253,7 @@
       pickFile: 'Choose',
       demoPattern: 'Calibration Pattern',
       fitLabel: 'Fit Mode:',
-      fitContain: 'Fit (Keep Ratio)',
+      fitContain: 'Fit (Ratio)',
       fitCover: 'Cover (Crop)',
       fitStretch: 'Stretch',
       fitFullOk: '✓ Fits 100% of wall ({size}m)',
@@ -251,7 +262,12 @@
       warn1080Stretch: 'Stretch mode with 3.56:1 (3840×1080): stretches ~18.5% tall! Use Fit mode or author at 3:1 (3840×1280).',
       warnOtherRatio: 'Stretch mode: aspect ratio differs from physical surface ({target}).',
       ratioOk3to1: '✓ 3:1 unstretched ratio OK',
-      ratioOk: '✓ Aspect ratio OK'
+      ratioOk: '✓ Aspect ratio OK',
+      errVideoSize: '✕ Video too large ({size}MB): max {max}MB per video. Compress to H.264 MP4 for smooth 5-wall playback.',
+      errImageSize: '✕ Image too large ({size}MB): max {max}MB per image.',
+      errTotalVideoSize: '✕ Combined 5-wall videos would reach {size}MB (max {max}MB). Lower bitrate to avoid GPU memory drops.',
+      errVideoDuration: '✕ Video duration ({dur}s) exceeds {max}s (10 min) limit. Please trim the clip first.',
+      errMediaDecode: '✕ Could not decode "{name}". Convert to standard H.264 MP4 / WebM or PNG / JPG.'
     }
   };
 

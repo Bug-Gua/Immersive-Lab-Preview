@@ -324,6 +324,30 @@ code, .mono {
   border-color: var(--line);
 }
 
+.btn-danger {
+  background: #c43425;
+  border-color: #e25d4c;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #dc4232;
+  border-color: #ff7b6b;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .btn-danger {
+  background: #c93323;
+  border-color: #a52416;
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .btn-danger:hover:not(:disabled) {
+  background: #ae2719;
+  border-color: #8c1c10;
+  color: #ffffff;
+}
+
 .btn-row {
   display: flex;
   flex-wrap: wrap;
@@ -445,9 +469,27 @@ code, .mono {
 }
 
 .slot-ok {
+  margin-top: 5px;
   color: var(--good);
   font-family: var(--font-mono);
   font-size: 0.72rem;
+}
+
+.slot-error,
+.media-limit-alert {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(226, 93, 76, 0.42);
+  font-size: 0.74rem;
+  line-height: 1.38;
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.media-limit-alert {
+  margin-top: 0;
+  margin-bottom: 10px;
 }
 
 /* TD Live Connection Form */
@@ -548,6 +590,22 @@ code, .mono {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.fit-mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.fit-mode-row .pill {
+  padding: 5px 4px;
+  font-size: 0.74rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pill {
