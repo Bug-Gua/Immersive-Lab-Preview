@@ -1,10 +1,38 @@
 /* ==========================================================================
    HKBU AVA121 · Three.js 3D Room & Unfolded 3840×5400 Spatial Engine
+   Supports Aspect-Preserving Physical Wall Fit (Contain / Cover / Stretch)
    ========================================================================== */
 (function (global) {
   'use strict';
 
   const SPECS = global.ImmersiveLab.SPECS;
+
+  const SURFACE_VERT = [
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vUv = uv;',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}'
+  ].join('\n');
+
+  const SURFACE_FRAG = [
+    'precision highp float;',
+    'uniform sampler2D uMap;',
+    'uniform float uOpacity;',
+    'uniform vec4 uFitBox;',
+    'uniform vec4 uAtlasSub;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vec2 tc = (vUv - uFitBox.xy) / uFitBox.zw;',
+    '  if (tc.x < 0.0 || tc.x > 1.0 || tc.y < 0.0 || tc.y > 1.0) {',
+    '    gl_FragColor = vec4(0.025, 0.024, 0.022, uOpacity);',
+    '    return;',
+    '  }',
+    '  vec2 sampleUv = uAtlasSub.xy + tc * uAtlasSub.zw;',
+    '  vec4 texel = texture2D(uMap, sampleUv);',
+    '  gl_FragColor = vec4(texel.rgb, texel.a * uOpacity);',
+    '}'
+  ].join('\n');
 
   const EQUIRECT_VERT = [
     'varying vec2 vUv;',
@@ -43,7 +71,6 @@
 
       this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.host.appendChild(this.renderer.domElement);
 
       this.scene = new THREE.Scene();
@@ -55,7 +82,7 @@
 
       // Navigation state: 'orbit' | 'fp' | 'unfold'
       this.navMode = 'orbit';
-      this.orbit = { theta: 0.56, phi: 1.02, radius: 17.5, target: new THREE.Vector3(0, 1.3, 0), autoRotate: false };
+      this.orbit = { theta: 0.56, phi: 1.02, radius: 17.5, target: new THREE.Vector3(0, 1.3, 0) };
       this.fp = { pos: new THREE.Vector3(0, 1.5, 0), yaw: 0, pitch: 0, fov: 75 };
       this.keys = {};
 
@@ -66,8 +93,9 @@
       this.animFrom = 0;
       this.animating = false;
 
-      // Content mode: 'surfaces' | 'equirect'
+      // Content mode & Media Fit Mode ('fit' = aspect-preserving contain, 'cover', 'stretch')
       this.contentMode = 'surfaces';
+      this.mediaFitMode = 'fit';
       this.equirectTexture = null;
       this.equirectYaw = 0;
 
@@ -89,6 +117,78 @@
 
       this._lastFrameTs = performance.now();
       this._rafId = requestAnimationFrame(ts => this._tick(ts));
+    }
+
+    /**
+     * Compute normalized wall UV placement (u0, v0, fracW, fracH) and physical metre coverage
+     * so any landscape or portrait video/image fits the physical wall without distortion.
+     */
+    computeFitBox(spec, mediaW, mediaH, mode) {
+      const fitMode = mode || this.mediaFitMode || 'fit';
+      const wallW = spec.physical[0];
+      const wallH = spec.physical[1];
+      const wallAspect = wallW / wallH;
+      const mediaAspect = (mediaW > 0 && mediaH > 0) ? (mediaW / mediaH) : wallAspect;
+
+      let fracW = 1.0;
+      let fracH = 1.0;
+
+      if (fitMode === 'fit') {
+        if (mediaAspect <= wallAspect) {
+          fracH = 1.0;
+          fracW = mediaAspect / wallAspect;
+        } else {
+          fracW = 1.0;
+          fracH = wallAspect / mediaAspect;
+        }
+      } else if (fitMode === 'cover') {
+        if (mediaAspect <= wallAspect) {
+          fracW = 1.0;
+          fracH = wallAspect / mediaAspect;
+        } else {
+          fracH = 1.0;
+          fracW = mediaAspect / wallAspect;
+        }
+      }
+
+      const u0 = (1.0 - fracW) * 0.5;
+      const v0 = (1.0 - fracH) * 0.5;
+      return {
+        u0: u0,
+        v0: v0,
+        fracW: fracW,
+        fracH: fracH,
+        activePhysW: Math.min(wallW, fracW * wallW),
+        activePhysH: Math.min(wallH, fracH * wallH),
+        exactMatch: Math.abs(mediaAspect - wallAspect) / wallAspect <= 0.03
+      };
+    }
+
+    setMediaFitMode(mode) {
+      this.mediaFitMode = mode || 'fit';
+      this.surfaces.forEach(s => {
+        this._syncSurfaceFitUniforms(s);
+      });
+    }
+
+    _syncSurfaceFitUniforms(s) {
+      if (s.sourceType === 'media') {
+        const box = this.computeFitBox(s.spec, s.mediaW, s.mediaH, this.mediaFitMode);
+        s.stdMat.uniforms.uFitBox.value.set(box.u0, box.v0, box.fracW, box.fracH);
+        s.stdMat.uniforms.uAtlasSub.value.set(0, 0, 1, 1);
+      } else if (s.sourceType === 'atlas') {
+        const W = SPECS.atlas.width;
+        const H = SPECS.atlas.height;
+        const ox = s.spec.atlasOffset[0];
+        const oy = s.spec.atlasOffset[1];
+        const pw = s.spec.viewportPx[0];
+        const ph = s.spec.viewportPx[1];
+        s.stdMat.uniforms.uFitBox.value.set(0, 0, 1, 1);
+        s.stdMat.uniforms.uAtlasSub.value.set(ox / W, 1.0 - (oy + ph) / H, pw / W, ph / H);
+      } else {
+        s.stdMat.uniforms.uFitBox.value.set(0, 0, 1, 1);
+        s.stdMat.uniforms.uAtlasSub.value.set(0, 0, 1, 1);
+      }
     }
 
     _cssVar(name, fallback) {
@@ -128,17 +228,22 @@
         const rightVec = new THREE.Vector3(spec.physical[0], 0, 0).applyQuaternion(qRoom);
         const upVec = new THREE.Vector3(0, spec.physical[1], 0).applyQuaternion(qRoom);
 
-        // Calibration canvas
         const calCanvas = document.createElement('canvas');
-        // Stitched tile buffer canvas (used for TD live frames & 16-tile 4K super-res)
         const liveCanvas = document.createElement('canvas');
         liveCanvas.width = spec.viewportPx[0];
         liveCanvas.height = spec.viewportPx[1];
 
-        const stdMat = new THREE.MeshBasicMaterial({
+        const stdMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uMap: { value: null },
+            uOpacity: { value: 1.0 },
+            uFitBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+            uAtlasSub: { value: new THREE.Vector4(0, 0, 1, 1) }
+          },
+          vertexShader: SURFACE_VERT,
+          fragmentShader: SURFACE_FRAG,
           side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 1
+          transparent: true
         });
 
         const eqMat = new THREE.ShaderMaterial({
@@ -183,15 +288,16 @@
           liveTex: null,
           customTex: null,
           mediaEl: null,
+          mediaW: 0,
+          mediaH: 0,
           sourceType: 'calibration', // 'calibration' | 'media' | 'live' | 'atlas'
-          gridGroup: null
+          gridLines: null
         };
 
         this._drawCalibrationCanvas(surf);
         surf.calTex = new THREE.CanvasTexture(calCanvas);
-        surf.calTex.encoding = THREE.sRGBEncoding;
         surf.calTex.anisotropy = this.maxAniso;
-        stdMat.map = surf.calTex;
+        stdMat.uniforms.uMap.value = surf.calTex;
 
         this.surfaces.push(surf);
       });
@@ -199,7 +305,7 @@
 
     _drawCalibrationCanvas(surf) {
       const spec = surf.spec;
-      const scale = 0.5; // 1920px wide high-DPI crisp procedural calibration texture
+      const scale = 0.5;
       const cw = Math.round(spec.viewportPx[0] * scale);
       const ch = Math.round(spec.viewportPx[1] * scale);
       const c = surf.calCanvas;
@@ -212,8 +318,6 @@
       g.fillStyle = fill;
       g.fillRect(0, 0, cw, ch);
 
-      // 0.5m physical metric grid!
-      // Note: horizontally cw covers physical[0] metres, vertically ch covers physical[1] metres.
       const stepX = cw / (spec.physical[0] / 0.5);
       const stepY = ch / (spec.physical[1] / 0.5);
 
@@ -229,12 +333,10 @@
         g.beginPath(); g.moveTo(0, y); g.lineTo(cw, y); g.stroke();
       }
 
-      // Outer border
       g.strokeStyle = '#1b1a18';
       g.lineWidth = 5;
       g.strokeRect(2.5, 2.5, cw - 5, ch - 5);
 
-      // Center physical circle (pre-squeezed in pixel space so it projects as a TRUE round circle on the physical 10.5×3.5m wall!)
       const cx = cw / 2;
       const cy = ch / 2;
       const physRadiusM = Math.min(spec.physical[0], spec.physical[1]) * 0.30;
@@ -242,7 +344,6 @@
       const ryPx = (physRadiusM / spec.physical[1]) * ch;
 
       if (spec.needs3to1Fix) {
-        // Dashed red circle showing what happens if student draws a naive circle in 3840x1080 pixel space
         g.save();
         g.setLineDash([10, 8]);
         g.strokeStyle = 'rgba(185, 45, 32, 0.65)';
@@ -253,21 +354,18 @@
         g.restore();
       }
 
-      // Solid true-physical round circle
       g.strokeStyle = '#1b1a18';
       g.lineWidth = 4;
       g.beginPath();
       g.ellipse(cx, cy, rxPx, ryPx, 0, 0, Math.PI * 2);
       g.stroke();
 
-      // Crosshair
       g.lineWidth = 2;
       g.beginPath();
       g.moveTo(cx - rxPx * 1.15, cy); g.lineTo(cx + rxPx * 1.15, cy);
       g.moveTo(cx, cy - ryPx * 1.15); g.lineTo(cx, cy + ryPx * 1.15);
       g.stroke();
 
-      // Typography
       g.fillStyle = '#1b1a18';
       const titleSize = Math.round(Math.min(ch * 0.16, 86));
       g.font = '800 ' + titleSize + 'px "Rethink Sans", system-ui, sans-serif';
@@ -280,13 +378,12 @@
       const lineGap = metaSize * 1.35;
       if (spec.needs3to1Fix) {
         g.fillStyle = '#a54804';
-        g.fillText('Make flat media: ' + spec.authoredPx[0] + ' × ' + spec.authoredPx[1] + ' (3:1)', 26, ch - 22 - lineGap * 2);
+        g.fillText('Full-wall flat ratio: ' + spec.authoredPx[0] + ' × ' + spec.authoredPx[1] + ' (3:1)', 26, ch - 22 - lineGap * 2);
       }
       g.fillStyle = '#1b1a18';
       g.fillText('Physical: ' + spec.physical[0] + ' × ' + spec.physical[1] + ' m', 26, ch - 22 - lineGap);
       g.fillText('Viewport: ' + spec.viewportPx[0] + ' × ' + spec.viewportPx[1] + ' px', 26, ch - 22);
 
-      // Eye-level 1.5m reference line on the 4 walls
       if (spec.id !== 'floor') {
         const eyeYFromTop = ((3.5 - 1.5) / 3.5) * ch;
         g.save();
@@ -312,7 +409,6 @@
     _buildOverlays() {
       const planeGeo = new THREE.PlaneGeometry(1, 1);
 
-      // 1. Door patch attached to Left Wall mesh so it folds/unfolds with Left Wall!
       const leftSurf = this.getSurface('left');
       const dc = document.createElement('canvas');
       dc.width = 200;
@@ -335,7 +431,6 @@
       dg.fillText('0.9 × 2.1m', 100, 110);
 
       const doorTex = new THREE.CanvasTexture(dc);
-      doorTex.encoding = THREE.sRGBEncoding;
       this.doorMat = new THREE.MeshBasicMaterial({
         map: doorTex,
         side: THREE.DoubleSide,
@@ -350,7 +445,6 @@
       this.doorMesh.renderOrder = 3;
       leftSurf.mesh.add(this.doorMesh);
 
-      // 2. Corner-crossing 0.5m physical alignment wireframes parented to each surface mesh
       this.gridMats = [];
       this.surfaces.forEach(s => {
         const pts = [];
@@ -378,7 +472,6 @@
         this.gridMats.push(gMat);
       });
 
-      // 3. Open Ceiling boundary at y = 3.5m
       const ceilPts = [
         new THREE.Vector3(-5.25, 3.5, -3),
         new THREE.Vector3(5.25, 3.5, -3),
@@ -396,7 +489,6 @@
       this.ceilingLine.computeLineDistances();
       this.scene.add(this.ceilingLine);
 
-      // 4. 1.7m Human Visitor + Sweet Spot Eye Marker at (0, 1.5, 0)
       this.personGroup = new THREE.Group();
       this.personMat = new THREE.MeshBasicMaterial({ color: 0x8f8a82, transparent: true, opacity: 0.85 });
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.36, 20), this.personMat);
@@ -412,7 +504,6 @@
       this.eyeMesh.renderOrder = 10;
       this.scene.add(this.eyeMesh);
 
-      // 5. Five Camera Frusta from Sweet Spot (0, 1.5, 0)
       const eye = new THREE.Vector3(0, 1.5, 0);
       const frustaPts = [];
       this.surfaces.forEach(s => {
@@ -451,19 +542,22 @@
       });
     }
 
-    setSurfaceTexture(surfaceId, texture, mediaEl, sourceType) {
+    setSurfaceTexture(surfaceId, texture, mediaEl, sourceType, mediaW, mediaH) {
       const s = this.getSurface(surfaceId);
       if (!s) return;
       if (s.customTex && s.customTex !== texture) {
         s.customTex.dispose();
       }
-      texture.encoding = THREE.sRGBEncoding;
       texture.anisotropy = this.maxAniso;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
       s.customTex = texture;
       s.mediaEl = mediaEl || null;
+      s.mediaW = mediaW || (mediaEl && (mediaEl.videoWidth || mediaEl.naturalWidth)) || 0;
+      s.mediaH = mediaH || (mediaEl && (mediaEl.videoHeight || mediaEl.naturalHeight)) || 0;
       s.sourceType = sourceType || 'media';
-      s.stdMat.map = texture;
-      s.stdMat.needsUpdate = true;
+      s.stdMat.uniforms.uMap.value = texture;
+      this._syncSurfaceFitUniforms(s);
       if (this.contentMode !== 'surfaces') {
         this.setContentMode('surfaces');
       }
@@ -477,10 +571,12 @@
         s.customTex = null;
       }
       s.mediaEl = null;
+      s.mediaW = 0;
+      s.mediaH = 0;
       s.sourceType = 'calibration';
       this._drawCalibrationCanvas(s);
-      s.stdMat.map = s.calTex;
-      s.stdMat.needsUpdate = true;
+      s.stdMat.uniforms.uMap.value = s.calTex;
+      this._syncSurfaceFitUniforms(s);
     }
 
     resetAllToCalibration() {
@@ -488,10 +584,6 @@
       this.surfaces.forEach(s => this.resetSurfaceToCalibration(s.id));
     }
 
-    /**
-     * Draw an incoming live frame or Super-Res tile onto a surface's canvas texture.
-     * Supports both whole-surface frames (cols=1, rows=1) and multi-tile 4K super-res (e.g. 3×2 Floor = 3840×2160).
-     */
     blitLiveTile(surfaceIndex, bitmap, tileIndex, cols, rows) {
       const s = this.getSurface(surfaceIndex);
       if (!s) return;
@@ -519,7 +611,6 @@
 
       if (!s.liveTex) {
         s.liveTex = new THREE.CanvasTexture(s.liveCanvas);
-        s.liveTex.encoding = THREE.sRGBEncoding;
         s.liveTex.anisotropy = this.maxAniso;
         s.liveTex.minFilter = THREE.LinearFilter;
         s.liveTex.magFilter = THREE.LinearFilter;
@@ -527,58 +618,38 @@
         s.liveTex.needsUpdate = true;
       }
 
-      if (s.sourceType !== 'live' || s.stdMat.map !== s.liveTex) {
+      if (s.sourceType !== 'live' || s.stdMat.uniforms.uMap.value !== s.liveTex) {
         s.sourceType = 'live';
-        s.stdMat.map = s.liveTex;
-        s.stdMat.needsUpdate = true;
+        s.stdMat.uniforms.uMap.value = s.liveTex;
+        this._syncSurfaceFitUniforms(s);
       }
       if (this.contentMode !== 'surfaces') {
         this.setContentMode('surfaces');
       }
     }
 
-    /**
-     * Slice a full 3840×5400 Master Atlas image/video across all 5 surfaces without duplicating GPU memory.
-     */
     setMasterAtlasSource(baseTexture, mediaEl) {
       this.setContentMode('surfaces');
-      const W = SPECS.atlas.width;
-      const H = SPECS.atlas.height;
+      baseTexture.anisotropy = this.maxAniso;
+      baseTexture.wrapS = THREE.ClampToEdgeWrapping;
+      baseTexture.wrapT = THREE.ClampToEdgeWrapping;
 
       this.surfaces.forEach(s => {
-        const subTex = baseTexture.clone();
-        subTex.needsUpdate = true;
-        subTex.encoding = THREE.sRGBEncoding;
-        subTex.anisotropy = this.maxAniso;
-        subTex.wrapS = THREE.ClampToEdgeWrapping;
-        subTex.wrapT = THREE.ClampToEdgeWrapping;
-
-        const ox = s.spec.atlasOffset[0];
-        const oy = s.spec.atlasOffset[1];
-        const pw = s.spec.viewportPx[0];
-        const ph = s.spec.viewportPx[1];
-
-        // WebGL UV origin is bottom-left; atlasOffset origin is top-left
-        subTex.repeat.set(pw / W, ph / H);
-        subTex.offset.set(ox / W, 1.0 - (oy + ph) / H);
-
-        if (s.customTex) s.customTex.dispose();
-        s.customTex = subTex;
+        if (s.customTex && s.customTex !== baseTexture) {
+          s.customTex.dispose();
+        }
+        s.customTex = baseTexture;
         s.mediaEl = mediaEl || null;
         s.sourceType = 'atlas';
-        s.stdMat.map = subTex;
-        s.stdMat.needsUpdate = true;
+        s.stdMat.uniforms.uMap.value = baseTexture;
+        this._syncSurfaceFitUniforms(s);
       });
     }
 
-    /**
-     * Project a 2:1 360° Equirectangular image/video from the Sweet Spot (0, 1.5, 0) onto all 5 physical walls.
-     */
     setEquirectSource(texture, mediaEl) {
       if (this.equirectTexture && this.equirectTexture !== texture) {
         this.equirectTexture.dispose();
       }
-      texture.encoding = THREE.sRGBEncoding;
       texture.anisotropy = this.maxAniso;
       texture.minFilter = THREE.LinearFilter;
       this.equirectTexture = texture;
@@ -674,7 +745,6 @@
       ctx.fillRect(0, 0, W, H);
 
       if (this.contentMode === 'equirect' && this.equirectTexture && this.equirectTexture.image) {
-        // Render exact unfolded 3840×5400 offscreen via WebGL orthographic snapshot!
         const prevW = this.renderer.domElement.width;
         const prevH = this.renderer.domElement.height;
         const ortho = new THREE.OrthographicCamera(
@@ -712,7 +782,7 @@
           if (s.gridLines) s.gridLines.visible = false;
         });
 
-        const rt = new THREE.WebGLRenderTarget(W, H, { encoding: THREE.sRGBEncoding });
+        const rt = new THREE.WebGLRenderTarget(W, H);
         this.renderer.setRenderTarget(rt);
         this.renderer.render(this.scene, ortho);
         const pixels = new Uint8Array(W * H * 4);
@@ -720,7 +790,6 @@
         this.renderer.setRenderTarget(null);
         rt.dispose();
 
-        // Flip Y from WebGL bottom-up to Canvas top-down
         const imgData = ctx.createImageData(W, H);
         const rowBytes = W * 4;
         for (let y = 0; y < H; y++) {
@@ -730,7 +799,6 @@
         }
         ctx.putImageData(imgData, 0, 0);
 
-        // Restore scene state
         this.doorMesh.visible = doorVis;
         this.personGroup.visible = personVis;
         this.eyeMesh.visible = eyeVis;
@@ -745,7 +813,6 @@
         });
         this.renderer.setSize(prevW / this.renderer.getPixelRatio(), prevH / this.renderer.getPixelRatio(), false);
       } else {
-        // Direct 2D native drawImage from each surface's highest-resolution backing source
         this.surfaces.forEach(s => {
           const ox = s.spec.atlasOffset[0];
           const oy = s.spec.atlasOffset[1];
@@ -763,7 +830,21 @@
           } else if (s.sourceType === 'live') {
             ctx.drawImage(s.liveCanvas, ox, oy, pw, ph);
           } else if (s.sourceType === 'media' && s.mediaEl) {
-            ctx.drawImage(s.mediaEl, ox, oy, pw, ph);
+            const mw = s.mediaW || s.mediaEl.videoWidth || s.mediaEl.naturalWidth || pw;
+            const mh = s.mediaH || s.mediaEl.videoHeight || s.mediaEl.naturalHeight || ph;
+            const box = this.computeFitBox(s.spec, mw, mh, this.mediaFitMode);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(ox, oy, pw, ph);
+            ctx.clip();
+            ctx.drawImage(
+              s.mediaEl,
+              ox + box.u0 * pw,
+              oy + box.v0 * ph,
+              box.fracW * pw,
+              box.fracH * ph
+            );
+            ctx.restore();
           } else {
             ctx.drawImage(s.calCanvas, ox, oy, pw, ph);
           }
@@ -863,7 +944,6 @@
       if (fwd !== 0 || right !== 0 || up !== 0) {
         const sinY = Math.sin(this.fp.yaw);
         const cosY = Math.cos(this.fp.yaw);
-        // Forward vector in Three.js with yaw around Y (yaw=0 looks towards -Z Front Wall)
         const fx = -sinY;
         const fz = -cosY;
         const rx = cosY;
@@ -912,7 +992,6 @@
         s.mesh.scale.lerpVectors(s.sRoom, s.sCanvas, lt);
       });
 
-      // Compute active 3D camera pose
       const activePos = new THREE.Vector3();
       const activeLook = new THREE.Vector3();
       if (this.navMode === 'fp') {
@@ -946,7 +1025,6 @@
         this.camera.lookAt(activeLook);
       }
 
-      // Smart back-facing wall translucency ONLY in exterior Orbit mode
       const vTmp = new THREE.Vector3();
       this.surfaces.forEach(s => {
         let want = 1.0;
@@ -956,7 +1034,7 @@
         }
         want = want + (1 - want) * e;
         s.opacity += (want - s.opacity) * 0.18;
-        s.stdMat.opacity = s.opacity;
+        s.stdMat.uniforms.uOpacity.value = s.opacity;
         s.stdMat.depthWrite = s.opacity > 0.97;
         s.eqMat.uniforms.uOpacity.value = s.opacity;
       });
@@ -966,7 +1044,6 @@
       this.doorMat.opacity = leftSurf.opacity * 0.88;
 
       const fade3D = 1 - clamp(this.unfoldT * 2.5, 0, 1);
-      // Hide 1.7m silhouette when standing right at Sweet Spot in FP mode so you aren't inside the cylinder
       const standingOnCenter = (this.navMode === 'fp' && Math.hypot(this.fp.pos.x, this.fp.pos.z) < 0.45);
       this.personGroup.visible = this.overlays.person && fade3D > 0.02 && !standingOnCenter;
       this.personMat.opacity = 0.85 * fade3D;

@@ -14,6 +14,7 @@
     theme: 'dark',
     activeTab: 'media', // 'media' | 'td' | 'atlas360'
     activePreset: 'orbit',
+    fitMode: 'fit', // 'fit' (aspect-preserving contain) | 'cover' | 'stretch'
     videos: [], // active HTMLVideoElements for synchronized transport
     isPlaying: true,
     objectUrls: [],
@@ -154,12 +155,28 @@
   }
 
   function evaluateAspectRatio(spec, w, h) {
-    if (!w || !h) return { ok: true, msg: '' };
-    const ratio = w / h;
-    const physRatio = spec.physical[0] / spec.physical[1]; // e.g. 10.5/3.5 = 3.0 for Front/Back
+    if (!w || !h) return { ok: true, key: '' };
+    const box = engine.computeFitBox(spec, w, h, state.fitMode);
+    const sizeStr = box.activePhysW.toFixed(1) + '×' + box.activePhysH.toFixed(1);
 
+    if (state.fitMode === 'fit') {
+      if (box.exactMatch) {
+        return { ok: true, key: 'fitFullOk', size: sizeStr };
+      }
+      return { ok: true, key: 'fitPreserved', size: sizeStr };
+    }
+
+    if (state.fitMode === 'cover') {
+      if (box.exactMatch) {
+        return { ok: true, key: 'fitFullOk', size: sizeStr };
+      }
+      return { ok: true, key: 'fitCropped', size: sizeStr };
+    }
+
+    // Stretch mode: warn if ratio differs from physical wall ratio
+    const ratio = w / h;
+    const physRatio = spec.physical[0] / spec.physical[1];
     if (spec.needs3to1Fix) {
-      // Check if user accidentally made 3840x1080 (3.555:1) or 16:9 (1.778:1)
       if (Math.abs(ratio - 3840 / 1080) < 0.12) {
         return { ok: false, key: 'warn1080Stretch' };
       }
@@ -168,7 +185,6 @@
       }
       return { ok: false, key: 'warnOtherRatio', target: '3:1 (3840×1280)' };
     }
-
     if (Math.abs(ratio - physRatio) / physRatio <= 0.08) {
       return { ok: true, key: 'ratioOk' };
     }
@@ -193,11 +209,19 @@
       return;
     }
 
+    const spec = SPECS.surfaces.find(s => s.id === surfaceId);
+    if (spec && meta.width && meta.height) {
+      meta.diag = evaluateAspectRatio(spec, meta.width, meta.height);
+    }
+
     fnameEl.textContent = meta.filename + (meta.width ? (' · ' + meta.width + '×' + meta.height) : '');
     if (meta.diag && meta.diag.key) {
       let msg = t(meta.diag.key);
       if (meta.diag.target) {
         msg = msg.replace('{target}', meta.diag.target);
+      }
+      if (meta.diag.size) {
+        msg = msg.replace('{size}', meta.diag.size);
       }
       diagEl.hidden = false;
       diagEl.className = meta.diag.ok ? 'slot-ok' : 'slot-warning';
@@ -226,7 +250,6 @@
         tex.minFilter = THREE.LinearFilter;
         tex.magFilter = THREE.LinearFilter;
         state.videos.push(video);
-        // Sync start time with any already-loaded videos
         if (state.videos.length > 1) {
           try { video.currentTime = state.videos[0].currentTime; } catch (_) {}
         }
@@ -253,7 +276,6 @@
     if (!spec) return;
     if (tdClient && tdClient.connected) tdClient.disconnect();
 
-    // Remove previous video for this surface if any
     const surf = engine.getSurface(surfaceId);
     if (surf && surf.mediaEl && surf.mediaEl.tagName === 'VIDEO') {
       surf.mediaEl.pause();
@@ -262,7 +284,7 @@
     }
 
     loadMediaElementFromFile(file, (tex, mediaEl, w, h) => {
-      engine.setSurfaceTexture(surfaceId, tex, mediaEl, 'media');
+      engine.setSurfaceTexture(surfaceId, tex, mediaEl, 'media', w, h);
       state.surfaceMeta[surfaceId] = {
         filename: file.name,
         width: w,
@@ -579,6 +601,19 @@
         const next = btn.getAttribute('aria-pressed') !== 'true';
         btn.setAttribute('aria-pressed', String(next));
         engine.setOverlay(key, next);
+      });
+    });
+
+    // Surface Media Fit Mode (fit = aspect-preserving contain, cover, stretch)
+    document.querySelectorAll('[data-fit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.fit;
+        state.fitMode = mode;
+        document.querySelectorAll('[data-fit]').forEach(b => {
+          b.setAttribute('aria-pressed', String(b.dataset.fit === mode));
+        });
+        engine.setMediaFitMode(mode);
+        SPECS.surfaces.forEach(s => renderSlotMeta(s.id));
       });
     });
 
