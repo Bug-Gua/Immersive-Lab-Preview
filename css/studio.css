@@ -739,8 +739,7 @@ code, .mono {
 }
 
 :root[data-theme="light"] .cam-bar,
-:root[data-theme="light"] .hud-readout,
-:root[data-theme="light"] .stage-hud-bottom .caption-bar {
+:root[data-theme="light"] .hud-readout {
   background: rgba(252, 251, 248, 0.88);
   border-color: rgba(0, 0, 0, 0.1);
 }
@@ -771,26 +770,10 @@ code, .mono {
   right: 14px;
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   pointer-events: none;
   z-index: 10;
-}
-
-.caption-bar {
-  max-width: 640px;
-  background: rgba(20, 19, 17, 0.84);
-  backdrop-filter: blur(10px);
-  padding: 9px 13px;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-  pointer-events: auto;
-}
-
-.caption-bar strong {
-  color: var(--ink);
 }
 
 /* Mini Sweet-Spot Top-Down Radar */

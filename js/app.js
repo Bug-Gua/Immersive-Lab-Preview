@@ -10,7 +10,7 @@
   const TDBridgeClient = global.ImmersiveLab.TDBridgeClient;
 
   const state = {
-    lang: 'zh',
+    lang: 'en',
     theme: 'dark',
     activeTab: 'media', // 'media' | 'td' | 'atlas360'
     activePreset: 'orbit',
@@ -708,13 +708,6 @@
       btn.setAttribute('aria-pressed', String(btn.dataset.cam === presetId));
     });
     engine.applyCameraPreset(presetId);
-    updateCaption();
-  }
-
-  function updateCaption() {
-    const p = SPECS.cameraPresets[state.activePreset];
-    if (!p) return;
-    el('stage-caption').innerHTML = (state.lang === 'en') ? p.captionEn : p.captionZh;
   }
 
   function updateHudAndRadar(info) {
@@ -819,13 +812,13 @@
     });
     SPECS.surfaces.forEach(s => renderSlotMeta(s.id));
     renderGlobalLimitAlert();
+    document.documentElement.lang = (state.lang === 'en') ? 'en' : 'zh-HK';
     el('btn-lang').textContent = (state.lang === 'zh') ? 'EN' : '中文';
     if (!tdClient.connected) {
       el('status-text').textContent = t('statusIdle');
     } else {
       el('status-text').textContent = t('statusLive');
     }
-    updateCaption();
   }
 
   function bindUIEvents() {
