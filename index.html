@@ -20,7 +20,7 @@
     </div>
 
     <nav class="topbar-center" role="tablist" aria-label="Preview Input Mode">
-      <button type="button" class="mode-tab" id="tab-btn-media" role="tab" data-tab="media" aria-selected="true" data-i18n="tabMedia">1 · 4K 素材直读 (5面)</button>
+      <button type="button" class="mode-tab" id="tab-btn-media" role="tab" data-tab="media" aria-selected="true" data-i18n="tabMedia">1 · 5面独立控制</button>
       <button type="button" class="mode-tab" id="tab-btn-td" role="tab" data-tab="td" aria-selected="false" data-i18n="tabTdLive">2 · TouchDesigner 实时连接</button>
       <button type="button" class="mode-tab" id="tab-btn-atlas360" role="tab" data-tab="atlas360" aria-selected="false" data-i18n="tabAtlas360">3 · 整图 / 360° 全景</button>
     </nav>
@@ -31,8 +31,8 @@
         <span id="status-text" data-i18n="statusIdle">本地 4K 校准就绪</span>
       </div>
       <button type="button" class="btn btn-subtle" id="btn-open-guide" data-i18n="btnSetupGuide">TD 脚本配置指南</button>
-      <button type="button" class="btn btn-primary btn-subtle" id="btn-export-atlas" data-i18n="btnExportAtlas">导出 3840×5400 合成图</button>
-      <button type="button" class="btn btn-subtle" id="btn-lang" aria-label="Switch Language">EN</button>
+      <button type="button" class="btn btn-subtle" id="btn-export-atlas" data-i18n="btnExportAtlas">导出 3840×5400 合成图</button>
+      <button type="button" class="btn btn-subtle btn-blue" id="btn-lang" aria-label="Switch Language">EN</button>
       <button type="button" class="btn btn-subtle" id="btn-theme" aria-label="Toggle Theme">☀</button>
     </div>
   </header>
@@ -109,10 +109,10 @@
         </div>
 
         <div class="callout" id="td-superres-banner" hidden>
-          <strong>✓ 已锁定 16 分块原生 3840×5400 4K 超分画面</strong>
-          <span>实时流已暂停以便在 3D 房间检查 4K 细节或导出合成图。</span>
+          <strong data-i18n="superResLockedTitle">✓ 已锁定 16 分块原生 3840×5400 4K 超分画面</strong>
+          <span data-i18n="superResLockedDesc">实时流已暂停以便在 3D 房间检查 4K 细节或导出合成图。</span>
           <div style="margin-top:6px">
-            <button type="button" class="btn btn-subtle" id="btn-resume-live">恢复实时推流</button>
+            <button type="button" class="btn btn-subtle" id="btn-resume-live" data-i18n="btnResumeLive">恢复实时推流</button>
           </div>
         </div>
 
@@ -181,7 +181,7 @@
         <div class="cam-bar" role="group" aria-label="Camera Viewpoints">
           <button type="button" class="pill" id="cam-orbit" data-cam="orbit" aria-pressed="true" data-i18n="camOrbit">3D 外部鸟瞰</button>
           <button type="button" class="pill" id="cam-sweet" data-cam="sweet" aria-pressed="false" data-i18n="camSweet">甜点位 (中心)</button>
-          <button type="button" class="pill" id="cam-door" data-cam="door" aria-pressed="false" data-i18n="camDoor">进门第一眼</button>
+          <button type="button" class="pill" id="cam-door" data-cam="door" aria-pressed="false" data-i18n="camDoor">入口处</button>
           <button type="button" class="pill" id="cam-corner" data-cam="corner" aria-pressed="false" data-i18n="camCorner">侧边观众位</button>
           <button type="button" class="pill accent" id="cam-unfold" data-cam="unfold" aria-pressed="false" data-i18n="camUnfold">展开 3840×5400</button>
         </div>
@@ -200,7 +200,7 @@
         <!-- Interactive Top-Down Room Teleport Radar -->
         <div class="radar-card" title="Click or drag inside room plan to stand anywhere at 1.5m eye height">
           <div class="radar-head">
-            <span>TOP PLAN (点击站位)</span>
+            <span data-i18n="radarTitle">TOP PLAN (点击站位)</span>
             <span>10.5×6m</span>
           </div>
           <svg id="radar-svg" viewBox="-6.1 -3.8 12.2 7.6" role="img" aria-label="Top-down room plan">
@@ -222,13 +222,13 @@
   <div class="modal-backdrop" id="guide-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
-        <h2 id="modal-title">TouchDesigner Non-Commercial 一键配置指南</h2>
+        <h2 id="modal-title" data-i18n="guideModalTitle">TouchDesigner Non-Commercial 一键配置指南</h2>
         <button type="button" class="btn btn-subtle" id="btn-close-guide">✕</button>
       </div>
-      <p class="hint-text">本工具包附带单文件脚本 <code>td/immersive_lab_toolkit.py</code>，同时兼容 <code>lab-2d.toe</code> 与 <code>lab-3d.toe</code>，无需安装任何第三方库：</p>
+      <p class="hint-text" data-i18n-html="guideModalIntro">本工具包附带单文件脚本 <code>td/immersive_lab_toolkit.py</code>，同时兼容 <code>lab-2d.toe</code> 与 <code>lab-3d.toe</code>，无需安装任何第三方库：</p>
       <ol class="step-list">
-        <li><strong>放入项目目录：</strong>将 <code>immersive_lab_toolkit.py</code>（可选连同本网页文件夹）放到你的 <code>.toe</code> 同级或任意路径。</li>
-        <li><strong>在 TouchDesigner 中一键运行：</strong>打开 <code>lab-2d.toe</code> 或 <code>lab-3d.toe</code>，按 <code>Alt + T</code>（macOS 为 <code>Opt + T</code>）打开 Textport，粘贴下方命令回车（把路径换成你的实际路径）：</li>
+        <li data-i18n-html="guideStep1"><strong>放入项目目录：</strong>将 <code>immersive_lab_toolkit.py</code>（可选连同本网页文件夹）放到你的 <code>.toe</code> 同级或任意路径。</li>
+        <li data-i18n-html="guideStep2"><strong>在 TouchDesigner 中一键运行：</strong>打开 <code>lab-2d.toe</code> 或 <code>lab-3d.toe</code>，按 <code>Alt + T</code>（macOS 为 <code>Opt + T</code>）打开 Textport，粘贴下方命令回车（把路径换成你的实际路径）：</li>
       </ol>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span class="mono" style="font-size:0.75rem;color:var(--ink-muted)">TouchDesigner Textport (Alt+T)</span>
@@ -236,7 +236,7 @@
       </div>
       <div class="code-snippet" id="td-one-liner">exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())</div>
       <ol class="step-list" start="3">
-        <li><strong>它会自动为你完成三件事：</strong>
+        <li data-i18n-html="guideStep3"><strong>它会自动为你完成三件事：</strong>
           <br>① <strong>修复免费版合成裁切 Bug（双授权自适应）：</strong>在你的免费版电脑上 <code>out1</code> 五面完整等比对齐且无报错；把<strong>同一个 <code>.toe</code> 文件</strong>带到 AVA121 实验室电脑（教育版/商业版授权）打开时，自动零修改切换回原生 <code>3840 × 5400</code> 全尺寸投影输出！
           <br>② <strong>五面分路高清直传 Web 3D 预览器：</strong>绕过 <code>out1</code> 压缩，直接以每个面满 <code>1280</code> 宽的清晰度通过内置 <code>Web Server DAT</code> (端口 <code>9980</code>) 实时推送到本网页。
           <br>③ <strong>lab-3d 16 分块原生 3840×5400 超分引擎：</strong>在 <code>lab-3d.toe</code> 中自动建立 16 台离轴非对称视锥相机（每块 <code>≤ 1280×1080</code>，100% 符合免费版限制），点击网页上的「抓取 3840×5400 4K 超分帧」即可在免费版 TD 中渲染出像素级无损的 2073 万像素真 4K 房间画面！</li>

@@ -120,9 +120,7 @@
       card.id = 'slot-' + spec.id;
       card.dataset.surface = spec.id;
 
-      const targetText = spec.needs3to1Fix
-        ? (spec.authoredPx[0] + '×' + spec.authoredPx[1] + ' (3:1)')
-        : (spec.authoredPx[0] + '×' + spec.authoredPx[1]);
+      const targetText = spec.viewportPx[0] + '×' + spec.viewportPx[1];
 
       card.innerHTML = [
         '<div class="slot-top">',
@@ -808,6 +806,10 @@
     document.querySelectorAll('[data-i18n]').forEach(node => {
       const key = node.dataset.i18n;
       node.textContent = t(key);
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach(node => {
+      const key = node.dataset.i18nHtml;
+      node.innerHTML = t(key);
     });
     document.querySelectorAll('.slot-label').forEach(node => {
       const spec = SPECS.surfaces.find(s => s.id === node.dataset.sid);
