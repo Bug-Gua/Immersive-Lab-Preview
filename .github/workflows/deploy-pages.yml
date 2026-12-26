@@ -1,0 +1,59 @@
+name: Deploy Dual-Edition GitHub Pages (main + zh-hk)
+
+on:
+  push:
+    branches:
+      - main
+      - zh-hk
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with all branches
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Assemble dual-branch site (_site/ = main, _site/zh-hk/ = zh-hk)
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+
+          git fetch origin main:refs/remotes/origin/main
+          git archive refs/remotes/origin/main | tar -x -C _site
+          rm -rf _site/.github
+          touch _site/.nojekyll
+
+          if git ls-remote --exit-code --heads origin zh-hk >/dev/null 2>&1; then
+            git fetch origin zh-hk:refs/remotes/origin/zh-hk
+            mkdir -p _site/zh-hk
+            git archive refs/remotes/origin/zh-hk | tar -x -C _site/zh-hk
+            rm -rf _site/zh-hk/.github
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
