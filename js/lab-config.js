@@ -18,10 +18,11 @@
       height: 5400
     },
     mediaLimits: {
-      maxVideoMB: 600,        // Single surface/master video file cap (600 MB)
-      maxImageMB: 50,         // Single static image file cap (50 MB)
-      maxTotalVideoMB: 3000,  // Combined 5-wall active video budget (5 × 600 MB = 3.0 GB)
-      maxDurationSec: 900     // Max playable video duration (15 minutes = 900s)
+      maxVideoMB: 600,          // Single surface video file cap in 5-Surface mode (600 MB)
+      maxAtlas360VideoMB: 3072, // Single video file cap in Full Atlas / 360° mode (3 GB = 3072 MiB)
+      maxImageMB: 50,           // Single static image file cap (50 MB)
+      maxTotalVideoMB: 3000,    // Combined 5-wall active video budget (5 × 600 MB = 3.0 GB)
+      maxDurationSec: 900       // Max playable video duration (15 minutes = 900s)
     },
     // Order matches binary protocol surface_id (0..4) and top-to-bottom 3840x5400 layout
     surfaces: [
@@ -185,7 +186,7 @@
       superResLockedDesc: '实时流已暂停以便在 3D 房间检查 4K 细节或导出合成图。',
       btnResumeLive: '恢复实时推流',
       secAtlas360: '整张 3840×5400 合成图 或 360° 全景图/视频',
-      hintAtlas360: '支持导入实验室标准 3840×5400 竖幅合成图/视频，或导入 2:1 等距柱状 360° 全景影像模拟球面投射到五面墙的效果。',
+      hintAtlas360: '支持导入实验室标准 3840×5400 竖幅合成图/视频，或导入 2:1 等距柱状 360° 全景影像模拟球面投射到五面墙的效果（单视频 ≤3GB / ≤15分钟）。',
       dropAtlasTitle: '导入 3840×5400 竖幅总画布 (图片/视频)',
       drop360Title: '导入 360° 全景影像 (Equirectangular 2:1)',
       secOverlays: '空间辅助与实验室实地检查',
@@ -221,6 +222,7 @@
       ratioOk3to1: '✓ 3:1 物理防拉伸比例正确',
       ratioOk: '✓ 比例匹配',
       errVideoSize: '✕ 视频过大 ({size}MB)：单个视频上限 {max}MB，请压缩为 H.264 MP4 以保障五面流畅同播。',
+      errAtlas360VideoSize: '✕ 视频过大 ({size}GB)：整图 / 360° 模式单视频上限 {max}GB，请适当降低码率后再导入。',
       errImageSize: '✕ 图片过大 ({size}MB)：单张图片上限 {max}MB。',
       errTotalVideoSize: '✕ 五面视频总大小将达 {size}MB（上限 {max}MB），请适当降低视频码率以免显存卡顿。',
       errVideoDuration: '✕ 视频时长 ({dur}s) 超出上限 {max}s (15分钟)，请裁剪片段后再上传。',
@@ -250,7 +252,7 @@
       superResLockedDesc: 'Live streaming is paused so you can inspect 4K details in 3D or export the master PNG.',
       btnResumeLive: 'Resume Live Stream',
       secAtlas360: '3840×5400 Master Atlas or 360° Equirectangular',
-      hintAtlas360: 'Load a pre-stitched 3840×5400 canvas image/video, or load a 2:1 360° equirectangular photo/video projected from the Sweet Spot onto all 5 walls.',
+      hintAtlas360: 'Load a pre-stitched 3840×5400 canvas image/video, or load a 2:1 360° equirectangular photo/video projected from the Sweet Spot onto all 5 walls (video ≤3GB / ≤15min).',
       dropAtlasTitle: 'Load 3840×5400 Master Canvas (Image / Video)',
       drop360Title: 'Load 360° Equirectangular Media (2:1)',
       secOverlays: 'Spatial Diagnostics & Room Guides',
@@ -286,6 +288,7 @@
       ratioOk3to1: '✓ 3:1 unstretched ratio OK',
       ratioOk: '✓ Aspect ratio OK',
       errVideoSize: '✕ Video too large ({size}MB): max {max}MB per video. Compress to H.264 MP4 for smooth 5-wall playback.',
+      errAtlas360VideoSize: '✕ Video too large ({size}GB): Full Atlas / 360° mode max is {max}GB per video. Please lower bitrate first.',
       errImageSize: '✕ Image too large ({size}MB): max {max}MB per image.',
       errTotalVideoSize: '✕ Combined 5-wall videos would reach {size}MB (max {max}MB). Lower bitrate to avoid GPU memory drops.',
       errVideoDuration: '✕ Video duration ({dur}s) exceeds {max}s (15 min) limit. Please trim the clip first.',

@@ -359,18 +359,24 @@
   }
 
   function validateFileSizeLimits(file, replaceSurfaceId) {
-    const limits = SPECS.mediaLimits || { maxVideoMB: 600, maxImageMB: 50, maxTotalVideoMB: 3000, maxDurationSec: 900 };
+    const limits = SPECS.mediaLimits || {
+      maxVideoMB: 600,
+      maxAtlas360VideoMB: 3072,
+      maxImageMB: 50,
+      maxTotalVideoMB: 3000,
+      maxDurationSec: 900
+    };
     const isVideo = isVideoFile(file);
     const sizeMB = file.size / (1024 * 1024);
 
     if (isVideo) {
-      if (sizeMB > limits.maxVideoMB) {
-        return {
-          ok: false,
-          err: { key: 'errVideoSize', params: { size: Math.round(sizeMB), max: limits.maxVideoMB } }
-        };
-      }
       if (replaceSurfaceId) {
+        if (sizeMB > limits.maxVideoMB) {
+          return {
+            ok: false,
+            err: { key: 'errVideoSize', params: { size: Math.round(sizeMB), max: limits.maxVideoMB } }
+          };
+        }
         let otherBytes = 0;
         Object.keys(state.surfaceVideoBytes).forEach(sid => {
           if (sid !== replaceSurfaceId) {
@@ -382,6 +388,17 @@
           return {
             ok: false,
             err: { key: 'errTotalVideoSize', params: { size: Math.round(totalMB), max: limits.maxTotalVideoMB } }
+          };
+        }
+      } else {
+        const atlasMaxMB = limits.maxAtlas360VideoMB || 3072;
+        if (sizeMB > atlasMaxMB) {
+          return {
+            ok: false,
+            err: {
+              key: 'errAtlas360VideoSize',
+              params: { size: (sizeMB / 1024).toFixed(2), max: Math.round(atlasMaxMB / 1024) }
+            }
           };
         }
       }
