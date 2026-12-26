@@ -18,10 +18,10 @@
       height: 5400
     },
     mediaLimits: {
-      maxVideoMB: 500,        // Single surface/master video file cap (500 MB)
+      maxVideoMB: 600,        // Single surface/master video file cap (600 MB)
       maxImageMB: 50,         // Single static image file cap (50 MB)
-      maxTotalVideoMB: 1800,  // Combined 5-wall active video memory budget (1.8 GB)
-      maxDurationSec: 600     // Max playable video duration (10 minutes = 600s)
+      maxTotalVideoMB: 3000,  // Combined 5-wall active video budget (5 × 600 MB = 3.0 GB)
+      maxDurationSec: 900     // Max playable video duration (15 minutes = 900s)
     },
     // Order matches binary protocol surface_id (0..4) and top-to-bottom 3840x5400 layout
     surfaces: [
@@ -174,7 +174,7 @@
       secSurfaces: '五面独立高分素材 (突破 TD 1280 限制)',
       hintSurfaces: '无论视频/图片是横屏或竖屏、任意分辨率，默认均保持原比例最大化 Fit 适应每面物理墙壁而不拉伸变形。',
       batchTitle: '拖入多个视频 / 图片或点击批量选择',
-      batchSub: '单视频 ≤500MB / ≤10分钟 · 文件名含 floor/front/back/left/right 自动归位',
+      batchSub: '单视频 ≤600MB / ≤15分钟 · 文件名含 floor/front/back/left/right 自动归位',
       btnResetDemo: '恢复校准测试图',
       secTdLive: 'TouchDesigner 实时桥接 (Non-Commercial 兼容)',
       hintTdLive: '配合仓库中的 td/immersive_lab_toolkit.py，无需付费授权即可分路抓取 5 个 1280p 画面，或对 lab-3d 开启 16 分块原生 3840×5400 超分渲染。',
@@ -207,6 +207,8 @@
       guideStep3: '<strong>它会自动为你完成三件事：</strong><br>① <strong>修复免费版合成裁切 Bug（双授权自适应）：</strong>在你的免费版电脑上 <code>out1</code> 五面完整等比对齐且无报错；把<strong>同一个 <code>.toe</code> 文件</strong>带到 AVA121 实验室电脑（教育版/商业版授权）打开时，自动零修改切换回原生 <code>3840 × 5400</code> 全尺寸投影输出！<br>② <strong>五面分路高清直传 Web 3D 预览器：</strong>绕过 <code>out1</code> 压缩，直接以每个面满 <code>1280</code> 宽的清晰度通过内置 <code>Web Server DAT</code> (端口 <code>9980</code>) 实时推送到本网页。<br>③ <strong>lab-3d 16 分块原生 3840×5400 超分引擎：</strong>在 <code>lab-3d.toe</code> 中自动建立 16 台离轴非对称视锥相机（每块 <code>≤ 1280×1080</code>，100% 符合免费版限制），点击网页上的「抓取 3840×5400 4K 超分帧」即可在免费版 TD 中渲染出像素级无损的 2073 万像素真 4K 房间画面！',
       pickFile: '选择文件',
       demoPattern: '内置校准图',
+      tipUnmuteAudio: '开启声音',
+      tipMuteAudio: '静音',
       fitLabel: '画面适配:',
       fitContain: '等比适应 Fit',
       fitCover: '等比裁切 Cover',
@@ -221,7 +223,7 @@
       errVideoSize: '✕ 视频过大 ({size}MB)：单个视频上限 {max}MB，请压缩为 H.264 MP4 以保障五面流畅同播。',
       errImageSize: '✕ 图片过大 ({size}MB)：单张图片上限 {max}MB。',
       errTotalVideoSize: '✕ 五面视频总大小将达 {size}MB（上限 {max}MB），请适当降低视频码率以免显存卡顿。',
-      errVideoDuration: '✕ 视频时长 ({dur}s) 超出上限 {max}s (10分钟)，请裁剪片段后再上传。',
+      errVideoDuration: '✕ 视频时长 ({dur}s) 超出上限 {max}s (15分钟)，请裁剪片段后再上传。',
       errMediaDecode: '✕ 无法解码该媒体文件 ({name})，请转换为标准 H.264 MP4 / WebM 或 PNG / JPG。'
     },
     en: {
@@ -237,7 +239,7 @@
       secSurfaces: '5 High-Res Surface Slots (Bypasses TD 1280 Cap)',
       hintSurfaces: 'Landscape or portrait videos/images of any resolution automatically Fit each physical wall while preserving their original aspect ratio.',
       batchTitle: 'Drop 5 videos/images here or click to browse',
-      batchSub: 'Video ≤500MB / ≤10min · floor/front/back/left/right auto-assign',
+      batchSub: 'Video ≤600MB / ≤15min · floor/front/back/left/right auto-assign',
       btnResetDemo: 'Reset Test Pattern',
       secTdLive: 'TouchDesigner Live Bridge (Non-Commercial Ready)',
       hintTdLive: 'Use td/immersive_lab_toolkit.py inside free TD to stream all 5 surfaces at 1280p each, or trigger 16-tile native 3840×5400 Super-Res rendering for lab-3d.',
@@ -270,6 +272,8 @@
       guideStep3: '<strong>It Automatically Sets Up Three Things:</strong><br>① <strong>Fixes Free-License Cropping Bug (Dual-License Adaptive):</strong> Aligns all 5 surfaces cleanly in <code>out1</code> with zero warnings on free TD; when you open the <strong>exact same <code>.toe</code> file</strong> on the AVA121 lab PC (Educational/Commercial license), it automatically restores full native <code>3840 × 5400</code> projection output with zero edits!<br>② <strong>5-Surface High-Res Stream to Web 3D Preview:</strong> Bypasses <code>out1</code> downscaling and streams each surface at full <code>1280</code> width live via the built-in <code>Web Server DAT</code> (port <code>9980</code>).<br>③ <strong>lab-3d 16-Tile Native 3840×5400 Super-Res Engine:</strong> Builds 16 off-axis asymmetric frustum cameras in <code>lab-3d.toe</code> (each tile <code>≤ 1280×1080</code>, 100% compliant with Non-Commercial limits). Click "Capture True 4K 3840×5400 Snapshot" in the browser to render a pixel-accurate 20.7 MP true 4K room frame inside free TD!',
       pickFile: 'Choose',
       demoPattern: 'Calibration Pattern',
+      tipUnmuteAudio: 'Unmute audio',
+      tipMuteAudio: 'Mute audio',
       fitLabel: 'Fit Mode:',
       fitContain: 'Fit (Ratio)',
       fitCover: 'Cover (Crop)',
@@ -284,7 +288,7 @@
       errVideoSize: '✕ Video too large ({size}MB): max {max}MB per video. Compress to H.264 MP4 for smooth 5-wall playback.',
       errImageSize: '✕ Image too large ({size}MB): max {max}MB per image.',
       errTotalVideoSize: '✕ Combined 5-wall videos would reach {size}MB (max {max}MB). Lower bitrate to avoid GPU memory drops.',
-      errVideoDuration: '✕ Video duration ({dur}s) exceeds {max}s (10 min) limit. Please trim the clip first.',
+      errVideoDuration: '✕ Video duration ({dur}s) exceeds {max}s (15 min) limit. Please trim the clip first.',
       errMediaDecode: '✕ Could not decode "{name}". Convert to standard H.264 MP4 / WebM or PNG / JPG.'
     }
   };

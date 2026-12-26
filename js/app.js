@@ -9,12 +9,16 @@
   const RoomEngine = global.ImmersiveLab.RoomEngine;
   const TDBridgeClient = global.ImmersiveLab.TDBridgeClient;
 
+  const SVG_AUDIO_MUTED = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+  const SVG_AUDIO_ON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+
   const state = {
     lang: 'en',
     theme: 'dark',
     activeTab: 'media', // 'media' | 'td' | 'atlas360'
     activePreset: 'orbit',
     fitMode: 'fit', // 'fit' (aspect-preserving contain) | 'cover' | 'stretch'
+    videoSourceMode: 'surfaces', // 'surfaces' (Tab 1) | 'atlas360' (Tab 3)
     videos: [], // active HTMLVideoElements for synchronized transport
     isPlaying: true,
     objectUrls: [],
@@ -47,6 +51,58 @@
     return document.getElementById(id);
   }
 
+  function renderAudioBtnState(btn, isUnmuted) {
+    if (!btn) return;
+    const on = Boolean(isUnmuted);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.innerHTML = on ? SVG_AUDIO_ON : SVG_AUDIO_MUTED;
+    const tip = on ? t('tipMuteAudio') : t('tipUnmuteAudio');
+    btn.title = tip;
+    btn.setAttribute('aria-label', tip);
+  }
+
+  function syncAtlas360AudioUI() {
+    const row = el('atlas360-audio-row');
+    const btn = el('btn-atlas360-audio');
+    if (!row || !btn) return;
+    const hasAtlas360Video = (state.videoSourceMode === 'atlas360' && state.videos.length > 0);
+    row.hidden = !hasAtlas360Video;
+    if (hasAtlas360Video) {
+      renderAudioBtnState(btn, !state.videos[0].muted);
+    } else {
+      renderAudioBtnState(btn, false);
+    }
+  }
+
+  function toggleSurfaceAudio(surfaceId) {
+    const surf = engine && engine.getSurface(surfaceId);
+    if (!surf || !surf.mediaEl || surf.mediaEl.tagName !== 'VIDEO') return;
+    const vid = surf.mediaEl;
+    const nextMuted = !vid.muted;
+    vid.muted = nextMuted;
+    if (!nextMuted) {
+      vid.volume = 1.0;
+      if (state.isPlaying && vid.paused) {
+        vid.play().catch(() => {});
+      }
+    }
+    renderAudioBtnState(el('audio-' + surfaceId), !vid.muted);
+  }
+
+  function toggleAtlas360Audio() {
+    if (state.videoSourceMode !== 'atlas360' || !state.videos.length) return;
+    const vid = state.videos[0];
+    const nextMuted = !vid.muted;
+    vid.muted = nextMuted;
+    if (!nextMuted) {
+      vid.volume = 1.0;
+      if (state.isPlaying && vid.paused) {
+        vid.play().catch(() => {});
+      }
+    }
+    renderAudioBtnState(el('btn-atlas360-audio'), !vid.muted);
+  }
+
   function revokeTrackedUrls() {
     while (state.objectUrls.length) {
       try { URL.revokeObjectURL(state.objectUrls.pop()); } catch (_) {}
@@ -56,6 +112,7 @@
   function cleanupVideos() {
     state.videos.forEach(v => {
       try {
+        v.muted = true;
         v.pause();
         v.removeAttribute('src');
         v.load();
@@ -137,7 +194,10 @@
         '    <input type="file" id="file-' + spec.id + '" accept="image/*,video/*" hidden>',
         '  </div>',
         '</div>',
-        '<div id="diag-' + spec.id + '" hidden></div>'
+        '<div class="slot-foot" id="foot-' + spec.id + '" hidden>',
+        '  <div id="diag-' + spec.id + '" hidden></div>',
+        '  <button type="button" class="btn btn-subtle btn-audio" id="audio-' + spec.id + '" aria-pressed="false" hidden></button>',
+        '</div>'
       ].join('');
 
       const fileInput = card.querySelector('#file-' + spec.id);
@@ -146,6 +206,13 @@
           loadFileIntoSurface(spec.id, ev.target.files[0]);
           ev.target.value = '';
         }
+      });
+
+      const audioBtn = card.querySelector('#audio-' + spec.id);
+      renderAudioBtnState(audioBtn, false);
+      audioBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        toggleSurfaceAudio(spec.id);
       });
 
       // Individual slot drag & drop
@@ -229,7 +296,16 @@
     const slotErr = state.surfaceErrors[surfaceId];
     const fnameEl = el('fname-' + surfaceId);
     const diagEl = el('diag-' + surfaceId);
+    const footEl = el('foot-' + surfaceId);
+    const audioBtn = el('audio-' + surfaceId);
     if (!fnameEl || !diagEl) return;
+
+    const surf = engine && engine.getSurface(surfaceId);
+    const hasVideo = Boolean(meta && meta.isVideo && surf && surf.mediaEl && surf.mediaEl.tagName === 'VIDEO');
+    if (audioBtn) {
+      audioBtn.hidden = !hasVideo;
+      renderAudioBtnState(audioBtn, hasVideo ? !surf.mediaEl.muted : false);
+    }
 
     if (!meta) {
       fnameEl.textContent = t('demoPattern');
@@ -242,6 +318,7 @@
         diagEl.className = '';
         diagEl.textContent = '';
       }
+      if (footEl) footEl.hidden = Boolean(diagEl.hidden && (!audioBtn || audioBtn.hidden));
       return;
     }
 
@@ -273,6 +350,8 @@
     } else {
       diagEl.hidden = true;
     }
+
+    if (footEl) footEl.hidden = Boolean(diagEl.hidden && (!audioBtn || audioBtn.hidden));
   }
 
   function isVideoFile(file) {
@@ -280,7 +359,7 @@
   }
 
   function validateFileSizeLimits(file, replaceSurfaceId) {
-    const limits = SPECS.mediaLimits || { maxVideoMB: 500, maxImageMB: 50, maxTotalVideoMB: 1800, maxDurationSec: 600 };
+    const limits = SPECS.mediaLimits || { maxVideoMB: 600, maxImageMB: 50, maxTotalVideoMB: 3000, maxDurationSec: 900 };
     const isVideo = isVideoFile(file);
     const sizeMB = file.size / (1024 * 1024);
 
@@ -336,7 +415,7 @@
   }
 
   function loadMediaElementFromFile(file, onReady, onError) {
-    const limits = SPECS.mediaLimits || { maxVideoMB: 500, maxImageMB: 50, maxTotalVideoMB: 1800, maxDurationSec: 600 };
+    const limits = SPECS.mediaLimits || { maxVideoMB: 600, maxImageMB: 50, maxTotalVideoMB: 3000, maxDurationSec: 900 };
     const isVideo = isVideoFile(file);
     const url = URL.createObjectURL(file);
 
@@ -456,16 +535,38 @@
           return;
         }
 
+        // If transitioning back from Tab 3 (Atlas / 360°) to Tab 1 (5 Surfaces), retire Tab 3 video cleanly
+        const hadAtlasOr360 = (
+          state.videoSourceMode === 'atlas360' ||
+          engine.contentMode === 'equirect' ||
+          SPECS.surfaces.some(s => engine.getSurface(s.id).sourceType === 'atlas')
+        );
+        if (hadAtlasOr360) {
+          cleanupVideos();
+          SPECS.surfaces.forEach(s => {
+            if (s.id !== surfaceId) engine.resetSurfaceToCalibration(s.id);
+          });
+          el('atlas-file-info').style.color = '';
+          el('atlas-file-info').textContent = 'Floor + Front + Back + Left/Right';
+          el('equirect-file-info').style.color = '';
+          el('equirect-file-info').textContent = 'Sweet Spot (0, 1.5, 0) → 5 Walls';
+          el('equirect-yaw-row').hidden = true;
+        }
+
         // Cleanly retire previous video on this surface only after the new media validated
         const surf = engine.getSurface(surfaceId);
         if (surf && surf.mediaEl && surf.mediaEl.tagName === 'VIDEO') {
           try {
+            surf.mediaEl.muted = true;
             surf.mediaEl.pause();
             surf.mediaEl.removeAttribute('src');
             surf.mediaEl.load();
           } catch (_) {}
           state.videos = state.videos.filter(v => v !== surf.mediaEl);
         }
+
+        state.videoSourceMode = 'surfaces';
+        engine.setSurfaceTexture(surfaceId, tex, mediaEl, 'media', w, h);
 
         if (isVideo) {
           registerActiveVideo(mediaEl);
@@ -474,7 +575,6 @@
           syncVideoTimelineUI();
         }
 
-        engine.setSurfaceTexture(surfaceId, tex, mediaEl, 'media', w, h);
         delete state.surfaceErrors[surfaceId];
         state.surfaceVideoBytes[surfaceId] = isVideo ? file.size : 0;
         state.surfaceMeta[surfaceId] = {
@@ -536,6 +636,17 @@
 
   /* ---------------- Master Atlas (3840×5400) & 360° Equirectangular ---------------- */
 
+  function clearIndividualSurfaceState() {
+    SPECS.surfaces.forEach(s => {
+      state.surfaceLoadSeq[s.id] = (state.surfaceLoadSeq[s.id] || 0) + 1;
+    });
+    state.surfaceMeta = {};
+    state.surfaceErrors = {};
+    state.surfaceVideoBytes = {};
+    setGlobalLimitAlert(null);
+    SPECS.surfaces.forEach(s => renderSlotMeta(s.id));
+  }
+
   function loadMasterAtlasFile(file) {
     const infoEl = el('atlas-file-info');
     const sizeCheck = validateFileSizeLimits(file, null);
@@ -549,8 +660,17 @@
       file,
       (tex, mediaEl, w, h, isVideo) => {
         cleanupVideos();
-        if (isVideo) registerActiveVideo(mediaEl);
+        clearIndividualSurfaceState();
+        state.videoSourceMode = isVideo ? 'atlas360' : 'surfaces';
         engine.setMasterAtlasSource(tex, mediaEl);
+        if (isVideo) {
+          registerActiveVideo(mediaEl);
+        } else {
+          updateTransportVisibility();
+        }
+        el('equirect-yaw-row').hidden = true;
+        el('equirect-file-info').style.color = '';
+        el('equirect-file-info').textContent = 'Sweet Spot (0, 1.5, 0) → 5 Walls';
         infoEl.style.color = '';
         infoEl.textContent = file.name + ' · ' + w + '×' + h + ' px';
       },
@@ -574,8 +694,16 @@
       file,
       (tex, mediaEl, w, h, isVideo) => {
         cleanupVideos();
-        if (isVideo) registerActiveVideo(mediaEl);
+        clearIndividualSurfaceState();
+        state.videoSourceMode = isVideo ? 'atlas360' : 'surfaces';
         engine.setEquirectSource(tex, mediaEl);
+        if (isVideo) {
+          registerActiveVideo(mediaEl);
+        } else {
+          updateTransportVisibility();
+        }
+        el('atlas-file-info').style.color = '';
+        el('atlas-file-info').textContent = 'Floor + Front + Back + Left/Right';
         infoEl.style.color = '';
         infoEl.textContent = file.name + ' · ' + w + '×' + h + ' px (360°)';
         el('equirect-yaw-row').hidden = false;
@@ -591,6 +719,7 @@
 
   function updateTransportVisibility() {
     el('transport-bar').hidden = state.videos.length === 0;
+    syncAtlas360AudioUI();
   }
 
   function togglePlayPause() {
@@ -812,6 +941,7 @@
     });
     SPECS.surfaces.forEach(s => renderSlotMeta(s.id));
     renderGlobalLimitAlert();
+    syncAtlas360AudioUI();
     document.documentElement.lang = (state.lang === 'en') ? 'en' : 'zh-HK';
     el('btn-lang').textContent = (state.lang === 'zh') ? 'EN' : '中文';
     if (!tdClient.connected) {
@@ -882,6 +1012,7 @@
       SPECS.surfaces.forEach(s => {
         state.surfaceLoadSeq[s.id] = (state.surfaceLoadSeq[s.id] || 0) + 1;
       });
+      state.videoSourceMode = 'surfaces';
       cleanupVideos();
       revokeTrackedUrls();
       state.surfaceMeta = {};
@@ -890,6 +1021,7 @@
       setGlobalLimitAlert(null);
       state.livePausedFor4K = false;
       el('td-superres-banner').hidden = true;
+      el('equirect-yaw-row').hidden = true;
       el('atlas-file-info').style.color = '';
       el('atlas-file-info').textContent = 'Floor + Front + Back + Left/Right';
       el('equirect-file-info').style.color = '';
@@ -939,12 +1071,13 @@
       engine.setEquirectYaw(deg);
     });
 
-    // Video Transport (adapts automatically to the longest uploaded video's duration)
+    // Video Transport & Audio Output Toggle
     el('btn-play-pause').addEventListener('click', togglePlayPause);
     el('btn-restart-video').addEventListener('click', () => {
       state.videos.forEach(v => { try { v.currentTime = 0; } catch (_) {} });
       syncVideoTimelineUI();
     });
+    el('btn-atlas360-audio').addEventListener('click', toggleAtlas360Audio);
     el('video-scrub').addEventListener('input', ev => {
       const master = getMasterVideo();
       if (!master) return;

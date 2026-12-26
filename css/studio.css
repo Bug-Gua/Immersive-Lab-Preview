@@ -516,6 +516,45 @@ code, .mono {
   margin-bottom: 10px;
 }
 
+.slot-foot {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slot-foot > [id^="diag-"] {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-audio {
+  padding: 4px 8px;
+  min-width: 34px;
+  height: 26px;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--ink-secondary);
+}
+
+.btn-audio svg {
+  display: block;
+}
+
+.btn-audio[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #161412;
+}
+
+.btn-audio[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #161412;
+}
+
 /* TD Live Connection Form */
 .field-grid {
   display: grid;
@@ -607,6 +646,16 @@ code, .mono {
 .transport-bar input[type="range"] {
   flex: 1;
   accent-color: var(--accent);
+}
+
+.transport-audio-row {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.transport-audio-row .btn-audio {
+  margin-left: 0;
 }
 
 /* Toggle pills */

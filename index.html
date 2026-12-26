@@ -60,7 +60,7 @@
 
         <div class="batch-dropzone" id="batch-dropzone" role="button" tabindex="0">
           <strong data-i18n="batchTitle">Drop 5 videos/images here or click to browse</strong>
-          <span data-i18n="batchSub">Video ≤500MB / ≤10min · floor/front/back/left/right auto-assign</span>
+          <span data-i18n="batchSub">Video ≤600MB / ≤15min · floor/front/back/left/right auto-assign</span>
           <input type="file" id="batch-file-input" accept="image/*,video/*" multiple hidden>
         </div>
 
@@ -157,6 +157,9 @@
           <button type="button" class="btn btn-subtle" id="btn-restart-video" aria-label="Restart">⏮</button>
           <input type="range" id="video-scrub" min="0" max="1000" value="0" aria-label="Video Timeline">
           <span class="mono" id="video-time" style="font-size:0.73rem;color:var(--ink-secondary)">0.0s</span>
+        </div>
+        <div class="transport-audio-row" id="atlas360-audio-row" hidden>
+          <button type="button" class="btn btn-subtle btn-audio" id="btn-atlas360-audio" aria-pressed="false" aria-label="Unmute audio"></button>
         </div>
       </section>
 
