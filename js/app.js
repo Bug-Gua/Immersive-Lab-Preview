@@ -809,21 +809,33 @@
 
   function handleTdServerInfo(info) {
     el('td-info-template').textContent = info.template || 'Custom';
-    el('td-info-license').textContent = info.nonCommercial ? 'Non-Commercial (1280 cap bypassed)' : 'Paid / Educational (Full 4K)';
+    if (info.nonCommercial) {
+      const licName = (info.licenseType && info.licenseType !== 'Paid / Educational') ? info.licenseType : 'Non-Commercial';
+      el('td-info-license').textContent = licName + ' (1280 cap bypassed)';
+    } else {
+      const licName = info.licenseType || 'Paid / Educational';
+      el('td-info-license').textContent = licName + ' (Full 3840×5400)';
+    }
     el('btn-td-superres').disabled = !tdClient.connected;
   }
 
   function handleTdTelemetry(stats) {
-    el('td-info-rate').textContent = stats.packetsPerSec + ' pkt/s · ' + stats.mbps + ' Mbps';
-    const floorRes = stats.surfaceResolutions[0] || '—';
-    const frontRes = stats.surfaceResolutions[1] || '—';
-    el('td-info-res').textContent = 'Floor ' + floorRes + ' | Front ' + frontRes;
+    const fpsText = (typeof stats.fps === 'number' && stats.fps > 0)
+      ? (stats.fps + ' fps')
+      : (stats.packetsPerSec + ' pkt/s');
+    el('td-info-rate').textContent = fpsText + ' · ' + stats.mbps + ' Mbps';
+    if (stats.surfaceResolutions[5]) {
+      el('td-info-res').textContent = '5-in-1 GPU Pack ' + stats.surfaceResolutions[5];
+    } else {
+      const floorRes = stats.surfaceResolutions[0] || '—';
+      const frontRes = stats.surfaceResolutions[1] || '—';
+      el('td-info-res').textContent = 'Floor ' + floorRes + ' | Front ' + frontRes;
+    }
   }
 
   function handleTdFrame(frame) {
-    const isTiled = (frame.gridCols > 1 || frame.gridRows > 1);
-    if (state.livePausedFor4K && !isTiled) {
-      return; // Freeze the 4K Super-Res render until user resumes live stream
+    if (state.livePausedFor4K && !frame.isSuperRes) {
+      return; // Freeze the Super-Res snapshot until user resumes live stream
     }
     engine.blitLiveTile(
       frame.surfaceId,
@@ -837,7 +849,8 @@
   function handleSuperResComplete(msg) {
     state.livePausedFor4K = true;
     el('td-superres-banner').hidden = false;
-    el('td-info-res').textContent = (msg.resolution || '3840×5400') + ' (16-Tile True 4K Locked)';
+    const tag = (msg.tiles === 16) ? ' (16-Tile True 4K Locked)' : ' (5-Surface High-Res Locked)';
+    el('td-info-res').textContent = (msg.resolution || '3840×5400') + tag;
   }
 
   function handleTdError(errMsg) {
