@@ -32,11 +32,11 @@ TouchDesigner 免费版（Non-Commercial）会对**每一个 TOP 节点单独按
   * **多视角与第一人称漫游**：一键切换 **3D 外部鸟瞰**、**最佳甜点位 `(0, 1.5, 0)`**、**左墙入口处视角 `(-4.55, 1.5, 0)`（正对右墙中心）**、**侧边观众位**、**`3840 × 5400` 展开动画**；支持 `WASD` 走动及右下角俯视平面图点击瞬移。
   * **一键无损合成导出 `3840 × 5400` PNG**：免费版学生可直接用网页端将五面素材（自动按当前 `Fit / Cover / Stretch` 比例预校正非方像素！）或 TD 16 分块超分画面合成为实验室标准 `3840 × 5400`（2073 万像素）PNG。
 
-### 2. 自适应双授权 TD 模板修复（同一份 `.toe` 通吃免费版与实验室电脑）
-`td/immersive_lab_toolkit.py` 会在 `/project1` 内利用 TouchDesigner 原生 `app.license.type` 授权识别表达式与单通道归一化 `GLSL Multi TOP` (`combine_glsl`)：
-* **在学生笔记本（Non-Commercial 免费版）打开时**：自动识别 `Non-Commercial` 授权，五面墙完整等比对齐合成（`910 × 1280`），且消除所有黄色分辨率警告图标。
+### 2. 自适应双授权 TD 模板修复（同一份 `.toe` 通吃免费版与实验室电脑）与高帧率单通道推流
+`td/immersive_lab_toolkit.py` 会在 `/project1` 内利用 TouchDesigner 原生 `licenses.isNonCommercial` 授权识别表达式与单通道归一化 `GLSL Multi TOP` (`combine_glsl` + `stream_pack`)：
+* **在学生笔记本（Non-Commercial 免费版）打开时**：自动识别 `Non-Commercial` 授权，五面墙完整等比对齐合成（`910 × 1280`），且消除所有黄色分辨率警告与报错图标。
 * **带到 AVA121 实验室工作站（Educational / Commercial / Pro 授权）打开同一个 `.toe` 时**：自动识别正式授权，**无需修改任何参数**，五个槽位与 `out1` 自动恢复 **`3840 × 5400` 原生全尺寸投影输出**！
-* **零性能损耗**：当没有浏览器连接预览端口时，`ImmersiveLabBridge` 每帧耗时为 **`0.000 ms`**，在实验室正式展演（`F1` / `perform`）时无需删除。
+* **GPU 5 合 1 单次回读推流（TD 稳定 50–60 FPS）**：在 GPU 端通过 `stream_pack` 将 5 面画面按 `16×16` JPEG 宏块对齐一次性打包为 `960 × 1280`（仅 **1 次** Vulkan GPU 回读替代原有的 5 次回读阻塞，结合自适应占空比保护）；当没有浏览器连接预览端口时，`ImmersiveLabBridge` 每帧耗时为 **`0.000 ms`**，在实验室正式展演（`F1` / `perform`）时无需删除。
 
 ### 3. `lab-3d` 16 分块离轴视锥真 4K（`3840 × 5400`）超分渲染引擎
 * **完全不触碰 `CaveConfigParser`**（遵循实验室规范，确保带回实验室 100% 兼容硬件校正）。

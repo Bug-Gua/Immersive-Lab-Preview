@@ -40,14 +40,17 @@
       this.framesReceived = 0;
       this.bytesReceived = 0;
       this._fpsFrames = 0;
+      this._roomFrames = 0;
       this._fpsBytes = 0;
       this._lastStatTime = performance.now();
       this.liveFps = 0;
+      this.liveRoomFps = 0;
       this.liveMbps = 0;
       this.serverInfo = null;
       this.surfaceResolutions = {};
+      this.awaitingSuperRes = false;
       this._inFlightDecodes = 0;
-      this._maxInFlight = 12;
+      this._maxInFlight = 8;
     }
 
     connect(host, port) {
@@ -98,7 +101,7 @@
         this.connected = true;
         this._resetTelemetry();
         if (this.cb.onStateChange) this.cb.onStateChange('connected', this.url);
-        this.sendCommand({ cmd: 'hello', client: 'ImmersiveLabPreviewStudio', version: '1.0' });
+        this.sendCommand({ cmd: 'hello', client: 'ImmersiveLabPreviewStudio', version: '1.1' });
       };
 
       ws.onmessage = ev => {
@@ -171,8 +174,11 @@
 
     setPaused(flag) {
       this.paused = !!flag;
-      if (!this.paused && this.connected && this.transport === 'http') {
-        this._scheduleNextHttpPoll(this._sessionId, 10);
+      if (!this.paused) {
+        this.awaitingSuperRes = false;
+        if (this.connected && this.transport === 'http') {
+          this._scheduleNextHttpPoll(this._sessionId, 10);
+        }
       }
     }
 
@@ -197,7 +203,7 @@
           this._unpackBundledFrames(buf);
           const interval = 1000 / Math.max(1, this.targetFps);
           const elapsed = performance.now() - tStart;
-          this._scheduleNextHttpPoll(session, Math.max(12, interval - elapsed));
+          this._scheduleNextHttpPoll(session, Math.max(16, interval - elapsed));
         })
         .catch(() => {
           this._httpBusy = false;
@@ -225,6 +231,8 @@
       clearTimeout(this._httpTimer);
       this._httpTimer = null;
       this._httpBusy = false;
+      this.paused = false;
+      this.awaitingSuperRes = false;
       const wasConnected = this.connected || this.ws !== null;
       this.connected = false;
       this.transport = 'none';
@@ -241,7 +249,9 @@
     _resetTelemetry() {
       this._lastStatTime = performance.now();
       this._fpsFrames = 0;
+      this._roomFrames = 0;
       this._fpsBytes = 0;
+      this.surfaceResolutions = {};
     }
 
     sendCommand(payload) {
@@ -251,7 +261,7 @@
     }
 
     setStreamConfig(fps, quality, mode) {
-      this.targetFps = Math.max(1, Math.min(60, parseInt(fps, 10) || 24));
+      this.targetFps = Math.max(5, Math.min(30, parseInt(fps, 10) || 24));
       this.targetQuality = Math.max(0.2, Math.min(0.98, parseFloat(quality) || 0.78));
       if (this.transport === 'ws') {
         this.sendCommand({
@@ -270,6 +280,7 @@
     requestSuperResSnapshot(quality) {
       const q = quality || 0.92;
       this.paused = true;
+      this.awaitingSuperRes = true;
       clearTimeout(this._httpTimer);
       if (this.transport === 'ws') {
         this.sendCommand({
@@ -291,6 +302,7 @@
             if (session !== this._sessionId) return;
             const promises = this._unpackBundledFramesWithPromises(result.buf);
             Promise.all(promises).then(() => {
+              this.awaitingSuperRes = false;
               if (this.cb.onSuperResComplete) {
                 this.cb.onSuperResComplete({
                   type: 'superres_complete',
@@ -332,6 +344,7 @@
           this.serverInfo = msg;
           if (this.cb.onServerInfo) this.cb.onServerInfo(msg);
         } else if (msg.type === 'superres_complete') {
+          this.awaitingSuperRes = false;
           if (this.cb.onSuperResComplete) this.cb.onSuperResComplete(msg);
         } else if (msg.type === 'error' && this.cb.onError) {
           this.cb.onError(msg.message || 'TouchDesigner bridge error');
@@ -352,6 +365,7 @@
       }
 
       const surfaceId = view.getUint8(4);
+      if (surfaceId > 5) return null;
       const tileIndex = view.getUint8(5);
       const gridCols = view.getUint8(6) || 1;
       const gridRows = view.getUint8(7) || 1;
@@ -360,25 +374,32 @@
       const frameNum = view.getUint32(12, true);
 
       const isSuperResTile = (gridCols > 1 || gridRows > 1);
-      if (this.paused && !isSuperResTile) {
+      const isSuperResPacket = isSuperResTile || (this.awaitingSuperRes && surfaceId <= 4);
+      if (this.paused && !isSuperResPacket) {
         return null;
       }
 
       this.framesReceived++;
       this.bytesReceived += buffer.byteLength;
       this._fpsFrames++;
+      if (!isSuperResPacket && (surfaceId === 5 || surfaceId === 0)) {
+        this._roomFrames++;
+      }
       this._fpsBytes += buffer.byteLength;
 
       const now = performance.now();
       const elapsed = (now - this._lastStatTime) / 1000;
       if (elapsed >= 0.75 && !this.paused) {
         this.liveFps = Math.round(this._fpsFrames / elapsed);
+        this.liveRoomFps = Math.round(this._roomFrames / elapsed);
         this.liveMbps = +(((this._fpsBytes * 8) / elapsed) / 1e6).toFixed(1);
         this._fpsFrames = 0;
+        this._roomFrames = 0;
         this._fpsBytes = 0;
         this._lastStatTime = now;
         if (this.cb.onTelemetry) {
           this.cb.onTelemetry({
+            fps: this.liveRoomFps,
             packetsPerSec: this.liveFps,
             mbps: this.liveMbps,
             surfaceResolutions: this.surfaceResolutions
@@ -386,7 +407,7 @@
         }
       }
 
-      if (!isSuperResTile && this._inFlightDecodes >= this._maxInFlight) {
+      if (!isSuperResPacket && this._inFlightDecodes >= this._maxInFlight) {
         return null;
       }
 
@@ -404,7 +425,14 @@
           }
           const totalW = width * gridCols;
           const totalH = height * gridRows;
-          this.surfaceResolutions[surfaceId] = totalW + '×' + totalH + (isSuperResTile ? ' (4K Tiled)' : '');
+          if (surfaceId === 5) {
+            delete this.surfaceResolutions[0];
+            delete this.surfaceResolutions[1];
+            this.surfaceResolutions[5] = totalW + '×' + totalH;
+          } else {
+            delete this.surfaceResolutions[5];
+            this.surfaceResolutions[surfaceId] = totalW + '×' + totalH + (isSuperResTile ? ' (4K Tiled)' : '');
+          }
           if (this.cb.onFrame) {
             this.cb.onFrame({
               surfaceId: surfaceId,
@@ -414,6 +442,7 @@
               width: width,
               height: height,
               frameNum: frameNum,
+              isSuperRes: isSuperResPacket,
               bitmap: bitmap
             });
           }

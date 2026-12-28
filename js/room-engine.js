@@ -98,6 +98,9 @@
       this.mediaFitMode = 'fit';
       this.equirectTexture = null;
       this.equirectYaw = 0;
+      this.liveAtlasCanvas = null;
+      this.liveAtlasCtx = null;
+      this.liveAtlasTex = null;
 
       // Overlay visibility flags
       this.overlays = {
@@ -176,15 +179,28 @@
         const box = this.computeFitBox(s.spec, s.mediaW, s.mediaH, this.mediaFitMode);
         s.stdMat.uniforms.uFitBox.value.set(box.u0, box.v0, box.fracW, box.fracH);
         s.stdMat.uniforms.uAtlasSub.value.set(0, 0, 1, 1);
-      } else if (s.sourceType === 'atlas') {
+      } else if (s.sourceType === 'atlas' || s.sourceType === 'live-atlas') {
         const W = SPECS.atlas.width;
         const H = SPECS.atlas.height;
         const ox = s.spec.atlasOffset[0];
         const oy = s.spec.atlasOffset[1];
         const pw = s.spec.viewportPx[0];
         const ph = s.spec.viewportPx[1];
+        let u0 = ox / W;
+        let v0 = 1.0 - (oy + ph) / H;
+        let uw = pw / W;
+        let vh = ph / H;
+        // Half-texel inset prevents bilinear seam bleeding between packed walls
+        if (s.sourceType === 'live-atlas' && this.liveAtlasCanvas && this.liveAtlasCanvas.width > 4 && this.liveAtlasCanvas.height > 4) {
+          const hu = 0.5 / this.liveAtlasCanvas.width;
+          const hv = 0.5 / this.liveAtlasCanvas.height;
+          u0 += hu;
+          v0 += hv;
+          uw = Math.max(0.001, uw - 2.0 * hu);
+          vh = Math.max(0.001, vh - 2.0 * hv);
+        }
         s.stdMat.uniforms.uFitBox.value.set(0, 0, 1, 1);
-        s.stdMat.uniforms.uAtlasSub.value.set(ox / W, 1.0 - (oy + ph) / H, pw / W, ph / H);
+        s.stdMat.uniforms.uAtlasSub.value.set(u0, v0, uw, vh);
       } else {
         s.stdMat.uniforms.uFitBox.value.set(0, 0, 1, 1);
         s.stdMat.uniforms.uAtlasSub.value.set(0, 0, 1, 1);
@@ -585,6 +601,48 @@
     }
 
     blitLiveTile(surfaceIndex, bitmap, tileIndex, cols, rows) {
+      // surfaceIndex === 5: Single-pass GPU-packed 5-in-1 live atlas from TD `stream_pack`
+      if (surfaceIndex === 5) {
+        const aw = bitmap.width;
+        const ah = bitmap.height;
+        let resized = false;
+        if (!this.liveAtlasCanvas) {
+          this.liveAtlasCanvas = document.createElement('canvas');
+          this.liveAtlasCtx = this.liveAtlasCanvas.getContext('2d');
+        }
+        if (this.liveAtlasCanvas.width !== aw || this.liveAtlasCanvas.height !== ah) {
+          this.liveAtlasCanvas.width = aw;
+          this.liveAtlasCanvas.height = ah;
+          resized = true;
+          if (this.liveAtlasTex) {
+            this.liveAtlasTex.dispose();
+            this.liveAtlasTex = null;
+          }
+        }
+        this.liveAtlasCtx.drawImage(bitmap, 0, 0, aw, ah);
+        if (!this.liveAtlasTex) {
+          this.liveAtlasTex = new THREE.CanvasTexture(this.liveAtlasCanvas);
+          this.liveAtlasTex.anisotropy = this.maxAniso;
+          this.liveAtlasTex.minFilter = THREE.LinearFilter;
+          this.liveAtlasTex.magFilter = THREE.LinearFilter;
+          this.liveAtlasTex.wrapS = THREE.ClampToEdgeWrapping;
+          this.liveAtlasTex.wrapT = THREE.ClampToEdgeWrapping;
+        } else {
+          this.liveAtlasTex.needsUpdate = true;
+        }
+        this.surfaces.forEach(surf => {
+          if (resized || surf.sourceType !== 'live-atlas' || surf.stdMat.uniforms.uMap.value !== this.liveAtlasTex) {
+            surf.sourceType = 'live-atlas';
+            surf.stdMat.uniforms.uMap.value = this.liveAtlasTex;
+            this._syncSurfaceFitUniforms(surf);
+          }
+        });
+        if (this.contentMode !== 'surfaces') {
+          this.setContentMode('surfaces');
+        }
+        return;
+      }
+
       const s = this.getSurface(surfaceIndex);
       if (!s) return;
 
@@ -819,11 +877,12 @@
           const pw = s.spec.viewportPx[0];
           const ph = s.spec.viewportPx[1];
 
-          if (s.sourceType === 'atlas' && s.mediaEl) {
-            const srcW = s.mediaEl.videoWidth || s.mediaEl.naturalWidth || s.mediaEl.width || W;
-            const srcH = s.mediaEl.videoHeight || s.mediaEl.naturalHeight || s.mediaEl.height || H;
+          if ((s.sourceType === 'atlas' && s.mediaEl) || (s.sourceType === 'live-atlas' && this.liveAtlasCanvas)) {
+            const srcEl = (s.sourceType === 'live-atlas') ? this.liveAtlasCanvas : s.mediaEl;
+            const srcW = srcEl.videoWidth || srcEl.naturalWidth || srcEl.width || W;
+            const srcH = srcEl.videoHeight || srcEl.naturalHeight || srcEl.height || H;
             ctx.drawImage(
-              s.mediaEl,
+              srcEl,
               (ox / W) * srcW, (oy / H) * srcH, (pw / W) * srcW, (ph / H) * srcH,
               ox, oy, pw, ph
             );
