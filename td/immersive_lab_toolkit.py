@@ -14,10 +14,10 @@ WHAT THIS SCRIPT DOES:
 1. Dual-License Auto-Adaptive Fix (`lab-2d.toe`):
    - Fixes the Non-Commercial 1280x1280 non-uniform clamping bug where Front,
      Back, Left, and Right disappear in `out1` and Floor gets cropped.
-   - Uses a `license_probe` TOP (5400x4) + single-pass `GLSL Multi TOP`:
+   - Uses TouchDesigner native `app.license.type` + single-pass `GLSL Multi TOP`:
      * On Student Non-Commercial TD: `out1` cleanly composites all 5 surfaces
        proportionally (910x1280) with ZERO yellow warning triangles.
-     * On AVA121 Lab PC (Educational/Commercial): Opening the EXACT SAME `.toe`
+     * On AVA121 Lab PC (Educational/Commercial/Pro): Opening the EXACT SAME `.toe`
        automatically expands all 5 slots and `out1` back to full native
        `3840 x 5400` projector resolution with zero manual edits!
 2. 5-Surface High-Res Live WebSocket Stream (`ImmersiveLabBridge`):
@@ -106,10 +106,10 @@ def _clients():
     return s['ws_clients']
 
 def _detect_non_commercial():
-    probe = _bridge().op('license_probe')
-    if probe is not None:
-        return probe.width <= 1280
-    return False
+    try:
+        return str(app.license.type) in ('Non-Commercial', 'No License', '')
+    except Exception:
+        return False
 
 def _hello_payload():
     b = _bridge()
@@ -377,7 +377,10 @@ def stream_tick():
 '''
 
 
-FRAME_EXEC_CODE = """def onFrameEnd(frame):
+FRAME_EXEC_CODE = """def onFrameStart(frame):
+    return
+
+def onFrameEnd(frame):
     cb = op('webserver_callbacks')
     if cb is not None:
         cb.module.stream_tick()
@@ -386,6 +389,12 @@ FRAME_EXEC_CODE = """def onFrameEnd(frame):
 
 
 PAR_EXEC_CODE = """import webbrowser
+
+def onValueChange(par, prev):
+    return
+
+def onValuesChanged(changes):
+    return
 
 def onPulse(par):
     b = parent()
@@ -504,44 +513,52 @@ def _upgrade_lab_2d_dual_license(proj1):
     """
     Upgrade lab-2d inside /project1 so it auto-adapts between:
       - Student Non-Commercial (1280 cap): zero cropped/missing walls, zero yellow warnings!
-      - AVA121 Lab PC (Educational/Commercial): 100% native 3840x5400 output automatically!
+      - AVA121 Lab PC (Educational/Commercial/Pro): 100% native 3840x5400 output automatically!
     """
-    probe = proj1.op('license_probe')
-    if probe is None:
-        probe = proj1.create(constantTOP, 'license_probe')
-    probe.par.outputresolution = 'custom'
-    probe.par.resolutionw = 5400
-    probe.par.resolutionh = 4
-    probe.par.alpha = 0.0
-    probe.nodeX = 0
-    probe.nodeY = 520
-    probe.comment = 'Auto-detects Paid/Edu (5400) vs Non-Commercial (1280)'
+    # Clean up any legacy probe or duplicate auto-spawned pixel DAT from earlier runs
+    for stale_name in ('license_probe', 'combine_glsl_pixel1'):
+        stale_op = proj1.op(stale_name)
+        if stale_op is not None:
+            stale_op.destroy()
+
+    full_cond = "app.license.type not in ('Non-Commercial', 'No License', '')"
 
     # Make the 5 orange slots auto-switch between full 4K Lab resolution and max 1280 Non-Commercial resolution
     for _, name, full_w, full_h, nc_w, nc_h, _, _, _, _, _ in SURFACE_DEFS:
         slot = proj1.op(name)
         if slot is not None:
             slot.par.outputresolution = 'custom'
-            slot.par.resolutionw.expr = "%d if op('license_probe').width > 1280 else %d" % (full_w, nc_w)
-            slot.par.resolutionh.expr = "%d if op('license_probe').width > 1280 else %d" % (full_h, nc_h)
+            slot.par.resolutionw.expr = "%d if %s else %d" % (full_w, full_cond, nc_w)
+            slot.par.resolutionh.expr = "%d if %s else %d" % (full_h, full_cond, nc_h)
 
-    # Single-pass resolution-independent GLSL Multi TOP compositor -> out1
+    # Create GLSL Multi TOP first so TD's auto-created companion DATs don't collide into _pixel1
+    comp_glsl = proj1.op('combine_glsl')
+    if comp_glsl is None:
+        comp_glsl = proj1.create(glslmultiTOP, 'combine_glsl')
+
+    # Remove duplicate combine_glsl_pixel1 if TD auto-created one when combine_glsl_pixel pre-existed
+    dup_dat = proj1.op('combine_glsl_pixel1')
+    if dup_dat is not None:
+        dup_dat.destroy()
+
     shader_dat = proj1.op('combine_glsl_pixel')
     if shader_dat is None:
         shader_dat = proj1.create(textDAT, 'combine_glsl_pixel')
     shader_dat.text = COMBINE_GLSL_SHADER
     shader_dat.nodeX = 190
-    shader_dat.nodeY = -220
+    shader_dat.nodeY = -170
 
-    comp_glsl = proj1.op('combine_glsl')
-    if comp_glsl is None:
-        comp_glsl = proj1.create(glslmultiTOP, 'combine_glsl')
+    info_dat = proj1.op('combine_glsl_info')
+    if info_dat is not None:
+        info_dat.nodeX = 360
+        info_dat.nodeY = -170
+
     comp_glsl.nodeX = 190
     comp_glsl.nodeY = 0
     comp_glsl.par.pixeldat = shader_dat.name
     comp_glsl.par.outputresolution = 'custom'
-    comp_glsl.par.resolutionw.expr = "3840 if op('license_probe').width > 1280 else 910"
-    comp_glsl.par.resolutionh.expr = "5400 if op('license_probe').width > 1280 else 1280"
+    comp_glsl.par.resolutionw.expr = "3840 if %s else 910" % full_cond
+    comp_glsl.par.resolutionh.expr = "5400 if %s else 1280" % full_cond
 
     # Disconnect old inputs & connect Floor, Front, Back, Left, Right in exact order 0..4
     for conn in comp_glsl.inputConnectors:
@@ -555,8 +572,8 @@ def _upgrade_lab_2d_dual_license(proj1):
     old_canvas = proj1.op('canvas')
     if old_canvas is not None and hasattr(old_canvas.par, 'resolutionw'):
         old_canvas.par.outputresolution = 'custom'
-        old_canvas.par.resolutionw.expr = "3840 if op('license_probe').width > 1280 else 910"
-        old_canvas.par.resolutionh.expr = "5400 if op('license_probe').width > 1280 else 1280"
+        old_canvas.par.resolutionw.expr = "3840 if %s else 910" % full_cond
+        old_canvas.par.resolutionh.expr = "5400 if %s else 1280" % full_cond
 
     out1 = proj1.op('out1')
     if out1 is None:
@@ -707,15 +724,6 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
     page.appendPulse('Openpreview', label='Open 3D Web Preview')
     page.appendPulse('Capturesuperres', label='Capture 4K Super-Res')
 
-    # Internal license probe
-    probe = bridge.create(constantTOP, 'license_probe')
-    probe.nodeX = -260
-    probe.nodeY = 240
-    probe.par.outputresolution = 'custom'
-    probe.par.resolutionw = 5400
-    probe.par.resolutionh = 4
-    probe.par.alpha = 0.0
-
     # Tap the 5 surfaces
     if mode == 'lab-3d':
         _build_3d_camera_rigs(bridge)
@@ -749,15 +757,21 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
     f_exec.nodeX = 480
     f_exec.nodeY = 220
     f_exec.par.active.expr = 'parent().par.Active'
+    if hasattr(f_exec.par, 'framestart'):
+        f_exec.par.framestart = False
     f_exec.par.frameend = True
     f_exec.text = FRAME_EXEC_CODE
 
-    # Parameter Pulse handler
+    # Parameter Pulse handler (explicitly disable default valuechange toggle)
     p_exec = bridge.create(parameterexecuteDAT, 'par_exec')
     p_exec.nodeX = 480
     p_exec.nodeY = 80
     p_exec.par.op = '..'
-    p_exec.par.pars = '*'
+    p_exec.par.pars = 'Openpreview Capturesuperres'
+    if hasattr(p_exec.par, 'valuechange'):
+        p_exec.par.valuechange = False
+    if hasattr(p_exec.par, 'valueschange'):
+        p_exec.par.valueschange = False
     p_exec.par.onpulse = True
     p_exec.text = PAR_EXEC_CODE
 
@@ -766,6 +780,11 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
 
 def setup_immersive_lab_preview(port=DEFAULT_PORT):
     proj1 = _ensure_project1()
+    # Remove any leftover probe from earlier script versions in lab-3d too
+    old_probe = proj1.op('license_probe')
+    if old_probe is not None:
+        old_probe.destroy()
+
     detected = _detect_template_type(proj1)
 
     if detected == 'empty':
@@ -776,8 +795,12 @@ def setup_immersive_lab_preview(port=DEFAULT_PORT):
         _upgrade_lab_2d_dual_license(proj1)
 
     bridge = _install_bridge(proj1, mode=detected, port=port)
-    is_nc = bridge.op('license_probe').width <= 1280
-    lic_str = 'Non-Commercial (1280 cap bypassed)' if is_nc else 'Educational / Commercial (Full 3840x5400 active)'
+    try:
+        lic_type = str(app.license.type)
+    except Exception:
+        lic_type = 'Unknown'
+    is_nc = lic_type in ('Non-Commercial', 'No License', '')
+    lic_str = '%s (1280 cap bypassed)' % (lic_type or 'Non-Commercial') if is_nc else '%s (Full 3840x5400 active)' % lic_type
 
     print('=' * 72)
     print('[AVA121 Immersive Lab Preview Toolkit] Setup Complete!')
