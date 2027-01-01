@@ -95,13 +95,18 @@
 
         <div class="slider-row" style="margin-top:14px">
           <span>Stream FPS</span>
-          <input type="range" id="td-fps" min="5" max="30" value="24">
+          <input type="range" id="td-fps" min="5" max="45" value="24">
           <span class="slider-val" id="td-fps-val">24 fps</span>
         </div>
         <div class="slider-row">
           <span>JPEG Quality</span>
           <input type="range" id="td-quality" min="0.4" max="0.95" step="0.05" value="0.78">
           <span class="slider-val" id="td-quality-val">78%</span>
+        </div>
+        <div class="fit-mode-row" role="group" aria-label="Stream Resolution Preset" style="margin-top:8px">
+          <button type="button" class="pill" data-td-res="fast" aria-pressed="false">Fast 640×880</button>
+          <button type="button" class="pill" data-td-res="balanced" aria-pressed="true">Balanced 800×1120</button>
+          <button type="button" class="pill" data-td-res="hd" aria-pressed="false">HD 960×1280</button>
         </div>
 
         <div style="margin-top:12px">

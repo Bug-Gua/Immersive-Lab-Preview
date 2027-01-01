@@ -260,20 +260,27 @@
       }
     }
 
-    setStreamConfig(fps, quality, mode) {
-      this.targetFps = Math.max(5, Math.min(30, parseInt(fps, 10) || 24));
+    setStreamConfig(fps, quality, resPreset) {
+      this.targetFps = Math.max(5, Math.min(45, parseInt(fps, 10) || 24));
       this.targetQuality = Math.max(0.2, Math.min(0.98, parseFloat(quality) || 0.78));
+      if (resPreset) {
+        this.targetRes = resPreset;
+      }
+      const activeRes = this.targetRes || 'balanced';
       if (this.transport === 'ws') {
         this.sendCommand({
           cmd: 'config',
           fps: this.targetFps,
           quality: this.targetQuality,
-          mode: mode || 'standard'
+          res: activeRes
         });
       } else if (this.transport === 'http' && this.connected) {
-        fetch(this.httpBase + '/api/status?fps=' + this.targetFps + '&quality=' + this.targetQuality.toFixed(2), {
-          cache: 'no-store'
-        }).catch(() => {});
+        fetch(
+          this.httpBase + '/api/status?fps=' + this.targetFps +
+          '&quality=' + this.targetQuality.toFixed(2) +
+          '&res=' + encodeURIComponent(activeRes),
+          { cache: 'no-store' }
+        ).catch(() => {});
       }
     }
 

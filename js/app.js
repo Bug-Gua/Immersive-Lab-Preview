@@ -27,7 +27,9 @@
     surfaceVideoBytes: {}, // surfaceId -> active/pending video byte size
     surfaceLoadSeq: {}, // surfaceId -> monotonic sequence id
     globalLimitError: null, // { key, params } | null
-    livePausedFor4K: false
+    livePausedFor4K: false,
+    tdResPreset: 'balanced',
+    tdAsyncDma: false
   };
 
   let engine = null;
@@ -785,10 +787,11 @@
       btnSnap.disabled = false;
       el('td-error-box').hidden = true;
       state.livePausedFor4K = false;
-      // Push initial FPS & quality settings
+      // Push initial FPS, quality & resolution settings
       tdClient.setStreamConfig(
         parseInt(el('td-fps').value, 10) || 24,
-        parseFloat(el('td-quality').value) || 0.78
+        parseFloat(el('td-quality').value) || 0.78,
+        state.tdResPreset || 'balanced'
       );
     } else if (status === 'connecting') {
       badge.dataset.state = 'warn';
@@ -809,6 +812,13 @@
 
   function handleTdServerInfo(info) {
     el('td-info-template').textContent = info.template || 'Custom';
+    state.tdAsyncDma = Boolean(info.asyncDma);
+    if (info.res) {
+      state.tdResPreset = info.res;
+      document.querySelectorAll('[data-td-res]').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.tdRes === info.res));
+      });
+    }
     if (info.nonCommercial) {
       const licName = (info.licenseType && info.licenseType !== 'Paid / Educational') ? info.licenseType : 'Non-Commercial';
       el('td-info-license').textContent = licName + ' (1280 cap bypassed)';
@@ -825,7 +835,8 @@
       : (stats.packetsPerSec + ' pkt/s');
     el('td-info-rate').textContent = fpsText + ' · ' + stats.mbps + ' Mbps';
     if (stats.surfaceResolutions[5]) {
-      el('td-info-res').textContent = '5-in-1 GPU Pack ' + stats.surfaceResolutions[5];
+      const dmaTag = state.tdAsyncDma ? ' · Async DMA' : '';
+      el('td-info-res').textContent = '5-in-1 GPU Pack ' + stats.surfaceResolutions[5] + dmaTag;
     } else {
       const floorRes = stats.surfaceResolutions[0] || '—';
       const frontRes = stats.surfaceResolutions[1] || '—';
@@ -1140,12 +1151,26 @@
     el('td-fps').addEventListener('input', ev => {
       const fps = parseInt(ev.target.value, 10) || 24;
       el('td-fps-val').textContent = fps + ' fps';
-      tdClient.setStreamConfig(fps, parseFloat(el('td-quality').value) || 0.78);
+      tdClient.setStreamConfig(fps, parseFloat(el('td-quality').value) || 0.78, state.tdResPreset);
     });
     el('td-quality').addEventListener('input', ev => {
       const q = parseFloat(ev.target.value) || 0.78;
       el('td-quality-val').textContent = Math.round(q * 100) + '%';
-      tdClient.setStreamConfig(parseInt(el('td-fps').value, 10) || 24, q);
+      tdClient.setStreamConfig(parseInt(el('td-fps').value, 10) || 24, q, state.tdResPreset);
+    });
+    document.querySelectorAll('[data-td-res]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const res = btn.dataset.tdRes || 'balanced';
+        state.tdResPreset = res;
+        document.querySelectorAll('[data-td-res]').forEach(b => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        tdClient.setStreamConfig(
+          parseInt(el('td-fps').value, 10) || 24,
+          parseFloat(el('td-quality').value) || 0.78,
+          res
+        );
+      });
     });
     el('btn-td-superres').addEventListener('click', () => {
       state.livePausedFor4K = false;
