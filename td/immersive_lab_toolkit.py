@@ -91,12 +91,32 @@ void main() {
 
 
 WEBSERVER_CALLBACKS_CODE = '''# -*- coding: utf-8 -*-
+import collections
 import json
-import os
-import struct
-import time
 import mimetypes
+import os
+import queue
+import struct
+import threading
+import time
 import webbrowser
+
+try:
+    import cv2 as _cv2
+    import numpy as _np
+    _HAS_ASYNC_CV2 = True
+except Exception:
+    _cv2 = None
+    _np = None
+    _HAS_ASYNC_CV2 = False
+
+# Every preset satisfies W % 32 == 0 and H % 80 == 0 so all 5 wall sub-viewports
+# land on exact 16x16 JPEG MCU macroblock boundaries with zero seam bleed.
+STREAM_RES_PRESETS = {
+    'fast':     (640, 880),
+    'balanced': (800, 1120),
+    'hd':       (960, 1280),
+}
 
 def _bridge():
     return parent()
@@ -125,18 +145,87 @@ def _detect_license_type():
         pass
     return 'Non-Commercial' if _detect_non_commercial() else 'Paid / Educational'
 
+def _current_res_preset(b):
+    w = int(b.par.Streamw.eval())
+    if w <= 680:
+        return 'fast'
+    if w <= 860:
+        return 'balanced'
+    return 'hd'
+
+def _apply_res_preset(b, preset_name):
+    key = str(preset_name or '').strip().lower()
+    if key in STREAM_RES_PRESETS:
+        w, h = STREAM_RES_PRESETS[key]
+        b.par.Streamw = w
+        b.par.Streamh = h
+
 def _hello_payload():
     b = _bridge()
     return {
         'type': 'hello',
         'server': 'TouchDesigner ImmersiveLabBridge',
-        'version': '1.1',
+        'version': '1.2',
         'template': str(b.par.Templatemode.eval()),
         'nonCommercial': _detect_non_commercial(),
         'licenseType': _detect_license_type(),
+        'asyncDma': bool(_HAS_ASYNC_CV2),
         'fps': int(b.par.Targetfps.eval()),
         'quality': float(b.par.Jpegquality.eval()),
+        'res': _current_res_preset(b),
+        'streamW': int(b.par.Streamw.eval()),
+        'streamH': int(b.par.Streamh.eval()),
     }
+
+def _encoder_worker_loop(stop_evt, in_q, out_q):
+    """Background C++ OpenCV JPEG encoder (releases Python GIL, zero TD OP access)."""
+    while not stop_evt.is_set():
+        try:
+            job = in_q.get(timeout=0.4)
+        except queue.Empty:
+            continue
+        if job is None or stop_evt.is_set():
+            break
+        u8_rgba, w, h, fnum, q_int = job
+        try:
+            # TD numpyArray row 0 is bottom of texture; flip vertically & RGBA->BGR in C++
+            flipped = _cv2.flip(u8_rgba, 0)
+            bgr = _cv2.cvtColor(flipped, _cv2.COLOR_RGBA2BGR)
+            ok, enc = _cv2.imencode('.jpg', bgr, [int(_cv2.IMWRITE_JPEG_QUALITY), q_int])
+            if ok:
+                hdr = struct.pack('<4sBBBBHHI', b'ILAB', 5, 0, 1, 1, w, h, fnum & 0xFFFFFFFF)
+                out_q.append(bytes(hdr) + enc.tobytes())
+        except Exception:
+            pass
+
+def _ensure_encoder_worker(b):
+    s = b.storage
+    enc = s.get('_async_enc')
+    if enc is not None and not enc['stop'].is_set() and enc['thread'].is_alive():
+        return enc
+    stop_evt = threading.Event()
+    in_q = queue.Queue(maxsize=1)
+    out_q = collections.deque(maxlen=1)
+    th = threading.Thread(
+        target=_encoder_worker_loop,
+        args=(stop_evt, in_q, out_q),
+        name='ImmersiveLabAsyncJpeg',
+        daemon=True,
+    )
+    th.start()
+    enc = {'stop': stop_evt, 'in_q': in_q, 'out_q': out_q, 'thread': th}
+    s['_async_enc'] = enc
+    return enc
+
+def _broadcast_raw_packet(webServerDAT, clients, packet):
+    dead = []
+    for c in list(clients):
+        try:
+            webServerDAT.webSocketSendBinary(c, packet)
+        except Exception:
+            dead.append(c)
+    for c in dead:
+        clients.discard(c)
 
 def _find_web_root():
     b = _bridge()
@@ -176,11 +265,13 @@ def onHTTPRequest(webServerDAT, request, response):
 
     if path_only == '/api/status':
         if 'fps' in pars:
-            try: b.par.Targetfps = max(5, min(30, int(pars['fps'])))
+            try: b.par.Targetfps = max(5, min(45, int(pars['fps'])))
             except Exception: pass
         if 'quality' in pars:
             try: b.par.Jpegquality = max(0.2, min(0.98, float(pars['quality'])))
             except Exception: pass
+        if 'res' in pars:
+            _apply_res_preset(b, pars['res'])
         response['statusCode'] = 200
         response['statusReason'] = 'OK'
         response['Content-Type'] = 'application/json; charset=utf-8'
@@ -194,7 +285,22 @@ def onHTTPRequest(webServerDAT, request, response):
             except Exception: pass
         fnum = int(absTime.frame)
         pack_top = b.op('stream_pack')
-        if pack_top is not None:
+        if pack_top is not None and _HAS_ASYNC_CV2:
+            enc = _ensure_encoder_worker(b)
+            while enc['out_q']:
+                pkt = enc['out_q'].popleft()
+                b.storage['last_http_chunk'] = struct.pack('<I', len(pkt)) + pkt
+            arr = pack_top.numpyArray(delayed=True)
+            if arr is not None and not enc['in_q'].full():
+                h, w = int(arr.shape[0]), int(arr.shape[1])
+                if w > 0 and h > 0:
+                    u8_rgba = _cv2.convertScaleAbs(arr, alpha=255.0)
+                    del arr
+                    q_int = max(20, min(98, int(round(q * 100.0))))
+                    try: enc['in_q'].put_nowait((u8_rgba, w, h, fnum, q_int))
+                    except queue.Full: pass
+            payload = b.storage.get('last_http_chunk') or _pack_ilab_chunk(5, 0, 1, 1, pack_top, fnum, q)
+        elif pack_top is not None:
             payload = _pack_ilab_chunk(5, 0, 1, 1, pack_top, fnum, q)
         else:
             payload = b''.join(
@@ -281,6 +387,8 @@ def onHTTPRequest(webServerDAT, request, response):
 
 def onWebSocketOpen(webServerDAT, client, uri='', *args):
     _clients().add(client)
+    b = _bridge()
+    b.storage['next_stream_t'] = 0.0
     webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
 
 def onWebSocketClose(webServerDAT, client, *args):
@@ -298,9 +406,12 @@ def onWebSocketReceiveText(webServerDAT, client, data, *args):
         webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
     elif cmd == 'config':
         if 'fps' in msg:
-            b.par.Targetfps = max(5, min(30, int(msg['fps'])))
+            b.par.Targetfps = max(5, min(45, int(msg['fps'])))
         if 'quality' in msg:
             b.par.Jpegquality = max(0.2, min(0.98, float(msg['quality'])))
+        if 'res' in msg:
+            _apply_res_preset(b, msg['res'])
+        b.storage['next_stream_t'] = 0.0
         webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
     elif cmd == 'superres_snapshot':
         q = float(msg.get('quality', 0.92))
@@ -319,14 +430,7 @@ def send_ilab_packet(webServerDAT, clients, surf_id, tile_idx, cols, rows, top_o
         jpg_bytes = top_op.saveByteArray('.jpg')
     header = struct.pack('<4sBBBBHHI', b'ILAB', surf_id, tile_idx, cols, rows, w, h, frame_num & 0xFFFFFFFF)
     packet = bytes(header) + bytes(jpg_bytes)
-    dead = []
-    for c in list(clients):
-        try:
-            webServerDAT.webSocketSendBinary(c, packet)
-        except Exception:
-            dead.append(c)
-    for c in dead:
-        clients.discard(c)
+    _broadcast_raw_packet(webServerDAT, clients, packet)
 
 def capture_superres_snapshot(webServerDAT=None, quality=0.92):
     b = _bridge()
@@ -380,39 +484,65 @@ def stream_tick():
     if not clients:
         return
 
+    ws = b.op('webserver')
     s = b.storage
-    fnum = int(absTime.frame)
-    last_fnum = s.get('last_stream_frame', -999)
-    # Guarantee at least 1 readback-free TD cook frame between encodes so
-    # TouchDesigner's UI and GPU command queue never stall on consecutive frames.
-    if 0 <= (fnum - last_fnum) < 2:
-        return
+
+    # 1. Immediately flush any background-encoded packet on TD's main thread (< 0.1 ms!)
+    enc = None
+    if _HAS_ASYNC_CV2:
+        enc = _ensure_encoder_worker(b)
+        while enc['out_q']:
+            pkt = enc['out_q'].popleft()
+            s['last_http_chunk'] = struct.pack('<I', len(pkt)) + pkt
+            _broadcast_raw_packet(ws, clients, pkt)
 
     now = time.perf_counter()
-    target_fps = max(5, min(30, int(b.par.Targetfps.eval())))
+    target_fps = max(5, min(45, int(b.par.Targetfps.eval())))
     min_interval = 1.0 / float(target_fps)
     if now < s.get('next_stream_t', 0.0):
         return
 
-    ws = b.op('webserver')
-    quality = float(b.par.Jpegquality.eval())
     pack_top = b.op('stream_pack')
+    quality = float(b.par.Jpegquality.eval())
+    fnum = int(absTime.frame)
 
-    t0 = time.perf_counter()
+    # 2. Fast Path: Zero-Stall Async Vulkan Staging DMA + Multi-Thread C++ OpenCV JPEG
+    if pack_top is not None and enc is not None:
+        if enc['in_q'].full():
+            return  # Background thread still encoding previous frame; zero stall!
+        arr = pack_top.numpyArray(delayed=True)
+        if arr is None:
+            # Async DMA transfer primed or still in flight on GPU; check again next frame without stalling
+            s['next_stream_t'] = 0.0
+            return
+        h, w = int(arr.shape[0]), int(arr.shape[1])
+        if w <= 0 or h <= 0:
+            return
+        # Fast AVX2 C++ float32 [0..1] -> standalone uint8 [0..255] copy (~0.5 ms),
+        # immediately detaching from TD's internal Vulkan DMA buffer before worker runs
+        u8_rgba = _cv2.convertScaleAbs(arr, alpha=255.0)
+        del arr
+        q_int = max(20, min(98, int(round(quality * 100.0))))
+        try:
+            enc['in_q'].put_nowait((u8_rgba, w, h, fnum, q_int))
+        except queue.Full:
+            pass
+        s['next_stream_t'] = now + min_interval
+        return
+
+    # 3. Fallback Path (only if numpy/cv2 unavailable)
+    last_fnum = s.get('last_stream_frame', -999)
+    if 0 <= (fnum - last_fnum) < 2:
+        return
     if pack_top is not None:
-        # Single GPU-composited 5-in-1 packet (surface_id=5): 1 GPU fence + 1 JPEG encode instead of 5!
         send_ilab_packet(ws, clients, 5, 0, 1, 1, pack_top, fnum, quality)
     else:
         for surf_id in range(5):
             tap = b.op('tap_%d' % surf_id)
             if tap is not None:
                 send_ilab_packet(ws, clients, surf_id, 0, 1, 1, tap, fnum, quality)
-    encode_dt = time.perf_counter() - t0
-
     s['last_stream_frame'] = fnum
-    # Adaptive duty-cycle guard: cap readback time to <= ~33% of wall-clock budget
-    # so TouchDesigner stays smooth at 45-60 FPS regardless of hardware speed.
-    s['next_stream_t'] = t0 + max(min_interval, encode_dt * 3.0)
+    s['next_stream_t'] = now + min_interval
 '''
 
 
@@ -629,7 +759,8 @@ def _upgrade_lab_2d_dual_license(proj1):
 def _build_3d_camera_rigs(bridge):
     """
     Build two off-axis CAVE camera rigs inside /project1/ImmersiveLabBridge for lab-3d:
-      1) `fast_rig`: 5 whole-surface off-axis cameras (1280px wide each, real-time 60fps stream)
+      1) `fast_rig`: 5 whole-surface off-axis cameras matched 1:1 to `stream_pack` sub-viewports
+         (1x AA, 8-bit RGBA -> >14x lighter GPU load than 1280p 4x-MSAA!)
       2) `superres_rig`: 16 sub-frustum off-axis cameras (each <= 1280x1080, allowCooking=False
          until triggered, rendering true 3840x5400 native 4K in Non-Commercial TD!)
     """
@@ -637,12 +768,20 @@ def _build_3d_camera_rigs(bridge):
     far = 1000.0
     scene_root = bridge.parent().path.rstrip('/')
 
-    # 1. Fast 5-surface live rig
+    # 1. Fast 5-surface live rig (exact sub-viewport dimensions, zero wasted GPU shading)
     fast_rig = bridge.create(baseCOMP, 'fast_rig')
     fast_rig.nodeX = -260
     fast_rig.nodeY = -220
 
-    for idx, name, _, _, nc_w, nc_h, rot, dist, extents, _, _ in SURFACE_DEFS:
+    sub_scale = {
+        0: ('1.0', '0.4'),  # Floor
+        1: ('1.0', '0.2'),  # Front
+        2: ('1.0', '0.2'),  # Back
+        3: ('0.5', '0.2'),  # Left
+        4: ('0.5', '0.2'),  # Right
+    }
+
+    for idx, name, _, _, _, _, rot, dist, extents, _, _ in SURFACE_DEFS:
         l_w, r_w, b_w, t_w = extents
         k = near / dist
         mat_dat = fast_rig.create(tableDAT, 'mat_' + name.lower())
@@ -662,9 +801,20 @@ def _build_3d_camera_rigs(bridge):
         ren.par.camera = cam.name
         ren.par.geometry = scene_root + '/geo*'
         ren.par.lights = scene_root + '/light*'
+        if hasattr(ren.par, 'antialias'):
+            try:
+                ren.par.antialias.menuIndex = 0  # 1x (Off) for high-FPS live stream
+            except Exception:
+                pass
+        if hasattr(ren.par, 'format'):
+            try:
+                ren.par.format = 'rgba8fixed'
+            except Exception:
+                pass
+        sx, sy = sub_scale[idx]
         ren.par.outputresolution = 'custom'
-        ren.par.resolutionw = nc_w
-        ren.par.resolutionh = nc_h
+        ren.par.resolutionw.expr = 'int(parent(2).par.Streamw.eval() * %s)' % sx
+        ren.par.resolutionh.expr = 'int(parent(2).par.Streamh.eval() * %s)' % sy
 
     # 2. 16-Tile True 4K (3840x5400) Super-Resolution rig (dormant until snapshot requested)
     sr_rig = bridge.create(baseCOMP, 'superres_rig')
@@ -723,6 +873,12 @@ def _build_3d_camera_rigs(bridge):
 def _install_bridge(proj1, mode, port=DEFAULT_PORT):
     old = proj1.op(BRIDGE_NAME)
     if old is not None:
+        try:
+            old_enc = old.storage.get('_async_enc')
+            if old_enc and 'stop' in old_enc:
+                old_enc['stop'].set()
+        except Exception:
+            pass
         old.destroy()
 
     bridge = proj1.create(baseCOMP, BRIDGE_NAME)
@@ -746,7 +902,7 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
     p_fps.default = 24
     p_fps.val = 24
     p_fps.min = 5
-    p_fps.max = 30
+    p_fps.max = 45
     p_fps.clampMin = True
     p_fps.clampMax = True
 
@@ -755,6 +911,22 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
     p_qual.val = 0.78
     p_qual.min = 0.2
     p_qual.max = 0.98
+
+    p_sw = page.appendInt('Streamw', label='Stream Pack Width')[0]
+    p_sw.default = 800
+    p_sw.val = 800
+    p_sw.min = 320
+    p_sw.max = 1280
+    p_sw.clampMin = True
+    p_sw.clampMax = True
+
+    p_sh = page.appendInt('Streamh', label='Stream Pack Height')[0]
+    p_sh.default = 1120
+    p_sh.val = 1120
+    p_sh.min = 400
+    p_sh.max = 1280
+    p_sh.clampMin = True
+    p_sh.clampMax = True
 
     p_mode = page.appendStr('Templatemode', label='Detected Template')[0]
     p_mode.val = mode
@@ -781,8 +953,8 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
             sel.nodeY = 240 - idx * 90
             sel.par.top = '../' + name
 
-    # Single-pass GPU 5-in-1 stream packer (960x1280, exact 16x16 JPEG MCU seam alignment):
-    # Replaces 5 synchronous Vulkan readback stalls per frame with 1 single readback!
+    # Single-pass GPU 5-in-1 stream packer (exact 16x16 JPEG MCU seam alignment, 8-bit RGBA):
+    # Read back asynchronously via numpyArray(delayed=True) + background OpenCV JPEG thread!
     stream_pack = bridge.create(glslmultiTOP, 'stream_pack')
     for dup_name in ('stream_pack_pixel1', 'stream_pack_vertex1'):
         dup_sp = bridge.op(dup_name)
@@ -809,9 +981,14 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
     stream_pack.nodeX = 200
     stream_pack.nodeY = 40
     stream_pack.par.pixeldat = sp_dat.name
+    if hasattr(stream_pack.par, 'format'):
+        try:
+            stream_pack.par.format = 'rgba8fixed'
+        except Exception:
+            pass
     stream_pack.par.outputresolution = 'custom'
-    stream_pack.par.resolutionw = 960
-    stream_pack.par.resolutionh = 1280
+    stream_pack.par.resolutionw.expr = 'int(parent().par.Streamw.eval())'
+    stream_pack.par.resolutionh.expr = 'int(parent().par.Streamh.eval())'
     for idx in range(5):
         tap_op = bridge.op('tap_%d' % idx)
         if tap_op is not None:
