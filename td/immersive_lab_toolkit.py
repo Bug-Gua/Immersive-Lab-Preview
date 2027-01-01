@@ -118,14 +118,31 @@ STREAM_RES_PRESETS = {
     'hd':       (960, 1280),
 }
 
+# Keep all ephemeral runtime objects (WebSocket client handles, background thread,
+# Queue/Event locks, frame timers) in module-level Python memory rather than OP.storage,
+# because TouchDesigner deepcopies & pickles OP.storage when saving a .toe file!
+_RUNTIME = {
+    'ws_clients': set(),
+    'async_enc': None,
+    'last_http_chunk': None,
+    'next_stream_t': 0.0,
+    'last_stream_frame': -999,
+}
+
 def _bridge():
     return parent()
 
 def _clients():
-    s = _bridge().storage
-    if 'ws_clients' not in s:
-        s['ws_clients'] = set()
-    return s['ws_clients']
+    return _RUNTIME['ws_clients']
+
+def shutdown_runtime():
+    enc = _RUNTIME.get('async_enc')
+    if enc is not None and 'stop' in enc:
+        try:
+            enc['stop'].set()
+        except Exception:
+            pass
+    _RUNTIME['async_enc'] = None
 
 def _detect_non_commercial():
     try:
@@ -165,7 +182,7 @@ def _hello_payload():
     return {
         'type': 'hello',
         'server': 'TouchDesigner ImmersiveLabBridge',
-        'version': '1.2',
+        'version': '1.2.1',
         'template': str(b.par.Templatemode.eval()),
         'nonCommercial': _detect_non_commercial(),
         'licenseType': _detect_license_type(),
@@ -198,9 +215,8 @@ def _encoder_worker_loop(stop_evt, in_q, out_q):
         except Exception:
             pass
 
-def _ensure_encoder_worker(b):
-    s = b.storage
-    enc = s.get('_async_enc')
+def _ensure_encoder_worker():
+    enc = _RUNTIME.get('async_enc')
     if enc is not None and not enc['stop'].is_set() and enc['thread'].is_alive():
         return enc
     stop_evt = threading.Event()
@@ -214,7 +230,7 @@ def _ensure_encoder_worker(b):
     )
     th.start()
     enc = {'stop': stop_evt, 'in_q': in_q, 'out_q': out_q, 'thread': th}
-    s['_async_enc'] = enc
+    _RUNTIME['async_enc'] = enc
     return enc
 
 def _broadcast_raw_packet(webServerDAT, clients, packet):
@@ -286,10 +302,10 @@ def onHTTPRequest(webServerDAT, request, response):
         fnum = int(absTime.frame)
         pack_top = b.op('stream_pack')
         if pack_top is not None and _HAS_ASYNC_CV2:
-            enc = _ensure_encoder_worker(b)
+            enc = _ensure_encoder_worker()
             while enc['out_q']:
                 pkt = enc['out_q'].popleft()
-                b.storage['last_http_chunk'] = struct.pack('<I', len(pkt)) + pkt
+                _RUNTIME['last_http_chunk'] = struct.pack('<I', len(pkt)) + pkt
             arr = pack_top.numpyArray(delayed=True)
             if arr is not None and not enc['in_q'].full():
                 h, w = int(arr.shape[0]), int(arr.shape[1])
@@ -299,7 +315,7 @@ def onHTTPRequest(webServerDAT, request, response):
                     q_int = max(20, min(98, int(round(q * 100.0))))
                     try: enc['in_q'].put_nowait((u8_rgba, w, h, fnum, q_int))
                     except queue.Full: pass
-            payload = b.storage.get('last_http_chunk') or _pack_ilab_chunk(5, 0, 1, 1, pack_top, fnum, q)
+            payload = _RUNTIME.get('last_http_chunk') or _pack_ilab_chunk(5, 0, 1, 1, pack_top, fnum, q)
         elif pack_top is not None:
             payload = _pack_ilab_chunk(5, 0, 1, 1, pack_top, fnum, q)
         else:
@@ -387,8 +403,7 @@ def onHTTPRequest(webServerDAT, request, response):
 
 def onWebSocketOpen(webServerDAT, client, uri='', *args):
     _clients().add(client)
-    b = _bridge()
-    b.storage['next_stream_t'] = 0.0
+    _RUNTIME['next_stream_t'] = 0.0
     webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
 
 def onWebSocketClose(webServerDAT, client, *args):
@@ -411,7 +426,7 @@ def onWebSocketReceiveText(webServerDAT, client, data, *args):
             b.par.Jpegquality = max(0.2, min(0.98, float(msg['quality'])))
         if 'res' in msg:
             _apply_res_preset(b, msg['res'])
-        b.storage['next_stream_t'] = 0.0
+        _RUNTIME['next_stream_t'] = 0.0
         webServerDAT.webSocketSendText(client, json.dumps(_hello_payload()))
     elif cmd == 'superres_snapshot':
         q = float(msg.get('quality', 0.92))
@@ -485,12 +500,12 @@ def stream_tick():
         return
 
     ws = b.op('webserver')
-    s = b.storage
+    s = _RUNTIME
 
     # 1. Immediately flush any background-encoded packet on TD's main thread (< 0.1 ms!)
     enc = None
     if _HAS_ASYNC_CV2:
-        enc = _ensure_encoder_worker(b)
+        enc = _ensure_encoder_worker()
         while enc['out_q']:
             pkt = enc['out_q'].popleft()
             s['last_http_chunk'] = struct.pack('<I', len(pkt)) + pkt
@@ -877,6 +892,16 @@ def _install_bridge(proj1, mode, port=DEFAULT_PORT):
             old_enc = old.storage.get('_async_enc')
             if old_enc and 'stop' in old_enc:
                 old_enc['stop'].set()
+        except Exception:
+            pass
+        try:
+            old_cb = old.op('webserver_callbacks')
+            if old_cb is not None and hasattr(old_cb, 'module') and hasattr(old_cb.module, 'shutdown_runtime'):
+                old_cb.module.shutdown_runtime()
+        except Exception:
+            pass
+        try:
+            old.storage.clear()
         except Exception:
             pass
         old.destroy()
