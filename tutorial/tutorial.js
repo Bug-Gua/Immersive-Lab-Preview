@@ -119,7 +119,7 @@
       btnOpenStudio: 'Open 3D Studio →',
       btnLangLabel: '繁體中文',
 
-      heroEyebrow: 'HKBU AVA121 · Complete Workflow Guide',
+      heroEyebrow: 'HKBU AVA121 · Student Workflow Guide',
       heroTitle: 'Preview & Prepare 5-Surface Immersive Works Without a Paid TouchDesigner License',
       heroLede: 'Preparing your first 5-surface immersive room piece? This handbook walks you step by step through the entire pipeline — from understanding the 3840×5400 room canvas, previewing 4K media or live free-edition TouchDesigner in 3D, to bringing your final files into AVA121 smoothly.',
       ctaStudent: 'Get Started — Choose Your Workflow',
@@ -258,7 +258,7 @@
       btnOpenStudio: '開啟 3D 預覽工作室 →',
       btnLangLabel: 'English',
 
-      heroEyebrow: 'HKBU AVA121 · 沉浸式實驗室完整工作流程指南',
+      heroEyebrow: 'HKBU AVA121 · 學生完整工作流程指南',
       heroTitle: '無需付費版 TouchDesigner，輕鬆預覽與籌備五面沉浸式空間作品',
       heroLede: '第一次為 AVA121 五面投影室創作作品？本指南以淺白步驟帶你走完完整製作流程——從認識 3840×5400 空間畫布、在免費版電腦上進行 4K 本地或 TouchDesigner 實時 3D 預演，到零失誤帶入實驗室正式展演。',
       ctaStudent: '立即開始 — 選擇工作流程',
