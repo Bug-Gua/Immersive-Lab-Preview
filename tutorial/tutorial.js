@@ -119,11 +119,10 @@
       btnOpenStudio: 'Open 3D Studio →',
       btnLangLabel: '繁體中文',
 
-      heroEyebrow: 'HKBU AVA121 · Student & Instructor Workflow Guide',
+      heroEyebrow: 'HKBU AVA121 · Complete Workflow Guide',
       heroTitle: 'Preview & Prepare 5-Surface Immersive Works Without a Paid TouchDesigner License',
-      heroLede: 'Whether you are a student preparing your very first immersive room piece or an instructor running a class in AVA121 for the first time, this handbook walks you through the entire pipeline — from understanding the 3840×5400 room canvas, previewing 4K media or live free-edition TouchDesigner in 3D, to bringing your final files into the lab smoothly.',
-      ctaStudent: "I'm a Student — Start Here",
-      ctaInstructor: "I'm an Instructor — Class Setup",
+      heroLede: 'Preparing your first 5-surface immersive room piece? This handbook walks you step by step through the entire pipeline — from understanding the 3840×5400 room canvas, previewing 4K media or live free-edition TouchDesigner in 3D, to bringing your final files into AVA121 smoothly.',
+      ctaStudent: 'Get Started — Choose Your Workflow',
       ctaDownloadPy: 'Download TD Script (.py)',
 
       factRoom: 'Physical room size (L × W × H)',
@@ -146,16 +145,13 @@
 
       sec2Num: '02 · Step-by-Step Workflows',
       sec2Title: 'Choose Your Workflow Based on What You Are Making',
-      sec2Desc: 'Pick the tab that matches your role and tools. You do not need to install or learn TouchDesigner if you are working with pre-rendered videos, still images, or 360° exports.',
-      pathATag: 'Student · Path A',
-      pathATitle: 'Video, Image & 360° (No TD Needed)',
+      sec2Desc: 'Pick the tab that matches your tools. You do not need to install or learn TouchDesigner if you are working with pre-rendered videos, still images, or 360° exports.',
+      pathATag: 'Path A · No TouchDesigner',
+      pathATitle: 'Video, Image & 360° Preview',
       pathADesc: 'Made in Premiere, After Effects, Blender, C4D, Photoshop, or AI video tools.',
-      pathBTag: 'Student · Path B',
+      pathBTag: 'Path B · TouchDesigner Free',
       pathBTitle: 'Free TouchDesigner Live Bridge',
       pathBDesc: 'Real-time generative 2D/3D scenes in free TD Non-Commercial (lab-2d & lab-3d).',
-      pathCTag: 'Instructor · Path C',
-      pathCTitle: 'First-Time Class Preparation',
-      pathCDesc: 'Pre-bake the script into course templates in 5 minutes so students have zero setup.',
 
       pa1Title: 'Prepare Your Media Files',
       pa1Body: 'Export standard H.264 <code>.mp4</code> / <code>.webm</code> videos or <code>.png</code> / <code>.jpg</code> images. To save time, include <code>floor</code>, <code>front</code>, <code>back</code>, <code>left</code>, or <code>right</code> in your filenames (for example <code>scene_front.mp4</code>) so the Studio assigns every wall automatically. Working with a single <code>3840×5400</code> stitched file or a <code>2:1</code> 360° render works too!',
@@ -176,21 +172,12 @@
       pb4Title: 'Inspect Fine Details with True 4K Snapshot & Save for Lab Day',
       pb4Body: 'Whenever you want to check pixel-sharp typography or 3D edges, click <strong>Capture True 4K 3840×5400 Snapshot</strong> — in <code>lab-3d</code>, free TD renders 16 legal sub-frustum tiles (each <code>≤ 1280×1080</code>) and stitches a full 20.7 MP frame in your browser. When you press <kbd>Ctrl</kbd> + <kbd>S</kbd> and later open that <strong>exact same .toe</strong> on the AVA121 Lab PC (Educational/Pro license), it automatically expands back to native <code>3840 × 5400</code> with zero manual changes!',
 
-      pc1Title: 'Pre-Install the Bridge into Course Templates Once (Zero Config for Students)',
-      pc1Body: 'Download the course starter files (<code>lab-2d.toe</code> and <code>lab-3d.toe</code>) plus <a href="../td/immersive_lab_toolkit.py" download><code>immersive_lab_toolkit.py</code></a>. Open each <code>.toe</code> once on your laptop, run the one-liner in Textport (<kbd>Alt</kbd>+<kbd>T</kbd> / <kbd>Opt</kbd>+<kbd>T</kbd>), and press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save:',
-      pc2Title: 'Distribute the Updated Templates + Tutorial Link to Your Class',
-      pc2Body: 'Share the saved <code>.toe</code> templates on Moodle / Google Drive alongside this tutorial link (<code>.../tutorial</code>) and the Preview Studio link. Because <code>ImmersiveLabBridge</code> is already embedded inside the saved <code>.toe</code>, students do not even need to run Python — they just open the file and click <strong>Open 3D Web Preview</strong>!',
-      pc3Title: 'Run Classroom Critiques Without Leaving the Lecture Room',
-      pc3Body: 'Before students book their 30-minute AVA121 slots, you can review everyone\'s works on a normal classroom projector using the Web Studio: switch to <strong>Entrance</strong> to evaluate the first impression as visitors walk through the door, toggle <strong>Left-Wall Door</strong> to catch misplaced captions, and click <strong>Unfold 3840×5400</strong> to verify seam continuity across corners.',
-      pc4Title: 'Safe & Zero-Overhead During Real Lab Showings',
-      pc4Body: 'When students bring their saved <code>.toe</code> files into AVA121, <strong>nothing needs to be deleted or rewired</strong>: TouchDesigner\'s native <code>licenses.isNonCommercial</code> automatically unlocks full <code>3840 × 5400</code> on the lab\'s licensed workstation, and when no browser is connected to port <code>9980</code>, <code>ImmersiveLabBridge</code> consumes <strong>0.000 ms</strong> per frame during <kbd>F1</kbd> performance playback.',
-
       btnCopy: 'Copy',
       btnCopied: 'Copied!',
 
       sec3Num: '03 · Mastering the 3D Studio',
       sec3Title: 'Key Controls, Live Quality Tiers & Media Limits',
-      sec3Desc: 'A quick reference for getting smooth frame rates during live TouchDesigner preview and keeping multi-video playback responsive on everyday student laptops.',
+      sec3Desc: 'A quick reference for getting smooth frame rates during live TouchDesigner preview and keeping multi-video playback responsive on everyday laptops.',
       fc1Title: 'Navigation & Viewpoints',
       fc1Body: 'In <strong>3D Orbit</strong>, drag to rotate and scroll to dolly in/out. In <strong>Sweet Spot</strong>, <strong>Entrance</strong>, or <strong>Side Audience</strong>, drag to look around, scroll to adjust lens FOV, use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, or click anywhere inside the bottom-right <strong>TOP PLAN</strong> radar to teleport instantly at 1.5 m eye height.',
       fc2Title: 'Fit vs. Cover vs. Stretch',
@@ -242,7 +229,7 @@
 
       sec5Num: '05 · Troubleshooting & FAQ',
       sec5Title: 'Common Questions from First-Time Users',
-      sec5Desc: 'Quick fixes for the most common issues encountered on student laptops and lab workstations.',
+      sec5Desc: 'Quick fixes for the most common issues encountered on laptops and lab workstations.',
       faq1Q: "Why can't Safari connect to TouchDesigner Live on GitHub Pages?",
       faq1A: 'Safari blocks <code>https://</code> websites from connecting to local <code>ws://127.0.0.1:9980</code> servers for security. Simply open the Preview Studio in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>, or open <code>http://127.0.0.1:9980</code> directly while TouchDesigner is running.',
       faq2Q: 'My 3D scene runs smoothly in TouchDesigner, but the Web preview FPS feels low — how do I speed it up?',
@@ -271,11 +258,10 @@
       btnOpenStudio: '開啟 3D 預覽工作室 →',
       btnLangLabel: 'English',
 
-      heroEyebrow: 'HKBU AVA121 · 學生與首次授課教師完整工作流程指南',
+      heroEyebrow: 'HKBU AVA121 · 沉浸式實驗室完整工作流程指南',
       heroTitle: '無需付費版 TouchDesigner，輕鬆預覽與籌備五面沉浸式空間作品',
-      heroLede: '無論你是第一次接觸五面投影室的學生，還是首次在 AVA121 開設課程的授課老師，本指南都以淺白步驟帶你走完完整製作鏈——從認識 3840×5400 空間畫布、在免費版電腦上進行 4K 本地或 TouchDesigner 實時 3D 預演，到零失誤帶入實驗室正式展演。',
-      ctaStudent: '我是學生 — 立即開始',
-      ctaInstructor: '我是老師 — 課堂備課指南',
+      heroLede: '第一次為 AVA121 五面投影室創作作品？本指南以淺白步驟帶你走完完整製作流程——從認識 3840×5400 空間畫布、在免費版電腦上進行 4K 本地或 TouchDesigner 實時 3D 預演，到零失誤帶入實驗室正式展演。',
+      ctaStudent: '立即開始 — 選擇工作流程',
       ctaDownloadPy: '下載 TD 單檔腳本 (.py)',
 
       factRoom: '實體房間尺寸（長 × 闊 × 高）',
@@ -296,18 +282,15 @@
       calloutRatioTitle: '為何前牆與後牆特別容易變形？（3:1 物理比例關鍵）',
       calloutRatioBody: '前牆與後牆的實體比例是 10.5 × 3.5 米（標準 3:1），但投影機分配到的像素卻是 3840 × 1080（3.56:1），即每個像素實際上比闊度高出約 18.5%。如果直接將 3840×1080 的平面圖拉伸鋪滿牆面，圓形會變成直立橢圓、人臉會被拉長！解決方法：製作平面前/後牆素材時設為 3840 × 1280（3:1），或者在我們的網頁 3D 預覽器保持預設的「等比適應 Fit」模式。',
 
-      sec2Num: '02 · 分角色實操步驟',
-      sec2Title: '按你的身份與創作工具，選擇最適合的工作流程',
+      sec2Num: '02 · 實操步驟指南',
+      sec2Title: '按你的創作工具，選擇最適合的工作流程',
       sec2Desc: '點擊下方對應分頁查看專屬步驟。如果你的作品是剪輯影片、靜態圖像或 360° 全景輸出，完全無需安裝或學習 TouchDesigner。',
-      pathATag: '學生 · 路徑 A',
-      pathATitle: '純影片 / 圖片 / 360° 預演（免開 TD）',
+      pathATag: '路徑 A · 免開 TD',
+      pathATitle: '純影片 / 圖片 / 360° 預演',
       pathADesc: '使用 Premiere、After Effects、Blender、C4D、Photoshop 或 AI 影片工具創作。',
-      pathBTag: '學生 · 路徑 B',
+      pathBTag: '路徑 B · 免費版 TD',
       pathBTitle: '免費版 TouchDesigner 實時聯動',
       pathBDesc: '使用免費版 TD Non-Commercial 製作互動生成 2D / 3D 場景（lab-2d 及 lab-3d）。',
-      pathCTag: '教師 · 路徑 C',
-      pathCTitle: '首次授課 5 分鐘備課方案',
-      pathCDesc: '預先將腳本打包進課程範本，全班同學開檔即用、零設定門檻。',
 
       pa1Title: '準備你的五面素材（或整圖 / 360° 檔案）',
       pa1Body: '匯出標準 H.264 <code>.mp4</code> / <code>.webm</code> 影片或 <code>.png</code> / <code>.jpg</code> 圖片。建議在檔名中加入 <code>floor</code>、<code>front</code>、<code>back</code>、<code>left</code> 或 <code>right</code>（例如 <code>scene_front.mp4</code>），拖入時系統會自動歸位到對應牆面！若你已有合成好的 <code>3840×5400</code> 總圖或 <code>2:1</code> 360° 全景檔，同樣直接支援。',
@@ -327,15 +310,6 @@
       pb3Body: '點選橙色節點 <code>/project1/ImmersiveLabBridge</code>，在右側參數面板按一下<strong>「Open 3D Web Preview」</strong>（或手動開啟預覽工作室 → 切換至<strong>「2 · TouchDesigner 實時連接」</strong> → 按<strong>「連接 TD」</strong>，預設 <code>127.0.0.1 : 9980</code>）。你的 TD 畫面隨即透過零阻塞 Async DMA 以高達 45 fps 同步投射到網頁 3D 房間！',
       pb4Title: '一鍵擷取真 4K 超分幀檢視細節，並直接儲存帶去實驗室',
       pb4Body: '需要仔細檢查細字或 3D 邊緣鋸齒時，點擊<strong>「擷取 3840×5400 4K 超分幀」</strong>——免費版 TD 會在 <code>lab-3d</code> 喚醒 16 部合規子視錐相機（每塊 <code>≤ 1280×1080</code>），無縫拼出完整 2,073 萬像素真 4K 畫面。按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 儲存後，將<strong>同一份 .toe</strong> 帶到 AVA121 實驗室電腦（正版授權）開啟時，五面槽位與 <code>out1</code> 會自動無痛展開回原生 <code>3840 × 5400</code>！',
-
-      pc1Title: '教師預先執行一次並儲存範本（全班同學零設定）',
-      pc1Body: '下載課程起始範本（<code>lab-2d.toe</code> 與 <code>lab-3d.toe</code>）以及 <a href="../td/immersive_lab_toolkit.py" download><code>immersive_lab_toolkit.py</code></a>。在你的電腦上分別開啟兩個 <code>.toe</code>，於 Textport（<kbd>Alt</kbd>+<kbd>T</kbd> / <kbd>Opt</kbd>+<kbd>T</kbd>）各執行一次下方指令後按 <kbd>Ctrl</kbd>+<kbd>S</kbd> 儲存：',
-      pc2Title: '將更新後的範本連同本教學網址派發給學生',
-      pc2Body: '將已儲存的 <code>.toe</code> 範本上載至 Moodle / Google Drive，並附上本雙語指南連結（<code>.../tutorial</code>）與 3D 預覽器網址。因為 <code>ImmersiveLabBridge</code> 已經內嵌在範本之中，學生開檔後無需寫任何程式碼，直接按<strong>「Open 3D Web Preview」</strong>即可聯動預覽！',
-      pc3Title: '在普通課室即可進行沉浸式空間評圖與走位檢查',
-      pc3Body: '在學生預約 AVA121 每節 30 分鐘的實地測試之前，老師可直接用課室投影機開啟網頁 3D 預覽器逐份審視作品：切換<strong>「入口處」</strong>評估進門第一眼視覺衝擊、開啟<strong>「左牆門洞」</strong>及早發現構圖遮擋、點擊<strong>「展開 3840×5400」</strong>檢視跨牆轉角是否對齊。',
-      pc4Title: '實地展演零損耗、無需刪改任何節點',
-      pc4Body: '學生帶同這份 <code>.toe</code> 進入 AVA121 實驗室工作站時，<strong>完全不需要刪除或改接任何節點</strong>：系統會透過 TD 原生 <code>licenses.isNonCommercial</code> 自動解鎖完整 <code>3840 × 5400</code> 投影輸出；而在無瀏覽器連接端口 <code>9980</code> 時，<code>ImmersiveLabBridge</code> 每幀耗時為 <strong>0.000 ms</strong>，絕不影響 <kbd>F1</kbd> 正式演出流暢度。',
 
       btnCopy: '複製',
       btnCopied: '已複製！',
@@ -394,7 +368,7 @@
 
       sec5Num: '05 · 疑難排解與常見問題',
       sec5Title: '新手最常遇到的 6 個問題',
-      sec5Desc: '整理自學生與老師日常上機及預覽時的真實問題與一鍵解決方案。',
+      sec5Desc: '整理自日常預覽與實地上機時最常見的真實問題與解決方案。',
       faq1Q: '為甚麼用 Safari 開啟 GitHub Pages 網頁無法連接本機 TouchDesigner？',
       faq1A: '基於安全政策，Safari 會攔截 <code>https://</code> 網站連線到本機的 <code>ws://127.0.0.1:9980</code>。請改用 <strong>Google Chrome</strong> 或 <strong>Microsoft Edge</strong> 開啟，或在執行 TouchDesigner 後直接打開 <code>http://127.0.0.1:9980</code>。',
       faq2Q: '我的 3D 場景在 TouchDesigner 裡跑得很順，但網頁實時同步幀率偏低怎麼辦？',
@@ -404,7 +378,7 @@
       faq4Q: '在實驗室沒有外網（例如連接 vCave 局域網）也能打開 3D 預覽工作室嗎？',
       faq4A: '完全可以！Three.js 已打包在本機 <code>js/vendor/three.min.js</code>，不依賴任何外部 CDN。你可下載本專案 ZIP 後直接雙擊 <code>index.html</code> 離線使用，或把網頁檔案放在 <code>.toe</code> 同目錄，由 TD 內置 <code>Web Server DAT</code> 本機託管。',
       faq5Q: '可以不透過 TouchDesigner，直接由瀏覽器匯出 3840 × 5400 影片嗎？',
-      faq5A: '瀏覽器工作室可一鍵匯出無損 <strong>3840 × 5400 PNG 靜態總圖</strong>（非常適合校準測試與課堂簡報）。如需要輸出完整長度的 <code>3840 × 5400</code> H.264 / HAP 影片，可將五段素材直接帶到實驗室電腦放入 <code>lab-2d.toe</code>，或在 Premiere / After Effects / DaVinci Resolve 依照本頁第 1 節的精準座標拼合匯出。',
+      faq5A: '瀏覽器工作室可一鍵匯出無損 <strong>3840 × 5400 PNG 靜態總圖</strong>（非常適合校準測試與簡報展示）。如需要輸出完整長度的 <code>3840 × 5400</code> H.264 / HAP 影片，可將五段素材直接帶到實驗室電腦放入 <code>lab-2d.toe</code>，或在 Premiere / After Effects / DaVinci Resolve 依照本頁第 1 節的精準座標拼合匯出。',
       faq6Q: '我的直向影片放上橫向牆面後看起來變小或被裁切，應該怎樣調整？',
       faq6A: '分頁 1 預設採用<strong>「等比適應 Fit」</strong>以保證畫面絕不拉伸變形，多餘牆面自然留黑（與現場投影效果一致）。如希望無變形鋪滿整面牆，請切換至<strong>「等比裁切 Cover」</strong>；除非素材已專為該牆實體比例製作，否則不建議使用「拉伸鋪滿 Stretch」。',
 
@@ -567,12 +541,9 @@
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
-    // 5. Hero role CTAs jump straight to the matching workflow tab
+    // 5. Hero primary CTA jumps straight to Workflow Path A
     document.getElementById('cta-student').addEventListener('click', () => {
       selectWorkflowPath('path-a');
-    });
-    document.getElementById('cta-instructor').addEventListener('click', () => {
-      selectWorkflowPath('path-c');
     });
 
     // 6. Interactive Canvas & Floor Plan Inspector

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AVA121 Immersive Lab Workflow Handbook · English &amp; 繁體中文</title>
-  <meta name="description" content="Complete bilingual (English & Traditional Chinese) workflow guide for HKBU AVA121 Immersive Lab 4K Preview Studio and TouchDesigner Non-Commercial Toolkit — designed for students and first-time instructors.">
+  <meta name="description" content="Complete bilingual (English & Traditional Chinese) workflow guide for HKBU AVA121 Immersive Lab 4K Preview Studio and TouchDesigner Non-Commercial Toolkit.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23181715'/%3E%3Crect x='6' y='8' width='20' height='16' rx='2' fill='none' stroke='%23f0821e' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23f0821e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="tutorial.css">
 </head>
@@ -37,13 +37,12 @@
     <!-- Hero -->
     <section class="hero">
       <div class="wrap">
-        <p class="hero-eyebrow" data-i18n="heroEyebrow">HKBU AVA121 · Student &amp; Instructor Workflow Guide</p>
+        <p class="hero-eyebrow" data-i18n="heroEyebrow">HKBU AVA121 · Complete Workflow Guide</p>
         <h1 data-i18n="heroTitle">Preview &amp; Prepare 5-Surface Immersive Works Without a Paid TouchDesigner License</h1>
-        <p class="hero-lede" data-i18n="heroLede">Whether you are a student preparing your very first immersive room piece or an instructor running a class in AVA121 for the first time, this handbook walks you through the entire pipeline — from understanding the 3840×5400 room canvas, previewing 4K media or live free-edition TouchDesigner in 3D, to bringing your final files into the lab smoothly.</p>
+        <p class="hero-lede" data-i18n="heroLede">Preparing your first 5-surface immersive room piece? This handbook walks you step by step through the entire pipeline — from understanding the 3840×5400 room canvas, previewing 4K media or live free-edition TouchDesigner in 3D, to bringing your final files into AVA121 smoothly.</p>
 
         <div class="hero-cta">
-          <a href="#workflows" class="btn btn-primary btn-lg" id="cta-student" data-i18n="ctaStudent">I'm a Student — Start Here</a>
-          <a href="#workflows" class="btn btn-lg" id="cta-instructor" data-i18n="ctaInstructor">I'm an Instructor — Class Setup</a>
+          <a href="#workflows" class="btn btn-primary btn-lg" id="cta-student" data-i18n="ctaStudent">Get Started — Choose Your Workflow</a>
           <a href="../td/immersive_lab_toolkit.py" download class="btn btn-lg" data-i18n="ctaDownloadPy">Download TD Script (.py)</a>
         </div>
 
@@ -190,26 +189,20 @@
         <div class="sec-head">
           <span class="sec-num" data-i18n="sec2Num">02 · Step-by-Step Workflows</span>
           <h2 data-i18n="sec2Title">Choose Your Workflow Based on What You Are Making</h2>
-          <p data-i18n="sec2Desc">Pick the tab that matches your role and tools. You do not need to install or learn TouchDesigner if you are working with pre-rendered videos, still images, or 360° exports.</p>
+          <p data-i18n="sec2Desc">Pick the tab that matches your tools. You do not need to install or learn TouchDesigner if you are working with pre-rendered videos, still images, or 360° exports.</p>
         </div>
 
         <div class="path-tabs" role="tablist" aria-label="Workflow paths">
           <button type="button" class="path-tab" role="tab" id="tab-path-a" data-path="path-a" aria-selected="true">
-            <span class="path-tag" data-i18n="pathATag">Student · Path A</span>
-            <strong data-i18n="pathATitle">Video, Image &amp; 360° (No TD Needed)</strong>
+            <span class="path-tag" data-i18n="pathATag">Path A · No TouchDesigner</span>
+            <strong data-i18n="pathATitle">Video, Image &amp; 360° Preview</strong>
             <span data-i18n="pathADesc">Made in Premiere, After Effects, Blender, C4D, Photoshop, or AI video tools.</span>
           </button>
 
           <button type="button" class="path-tab" role="tab" id="tab-path-b" data-path="path-b" aria-selected="false">
-            <span class="path-tag" data-i18n="pathBTag">Student · Path B</span>
+            <span class="path-tag" data-i18n="pathBTag">Path B · TouchDesigner Free</span>
             <strong data-i18n="pathBTitle">Free TouchDesigner Live Bridge</strong>
             <span data-i18n="pathBDesc">Real-time generative 2D/3D scenes in free TD Non-Commercial (lab-2d &amp; lab-3d).</span>
-          </button>
-
-          <button type="button" class="path-tab" role="tab" id="tab-path-c" data-path="path-c" aria-selected="false">
-            <span class="path-tag" data-i18n="pathCTag">Instructor · Path C</span>
-            <strong data-i18n="pathCTitle">First-Time Class Preparation</strong>
-            <span data-i18n="pathCDesc">Pre-bake the script into course templates in 5 minutes so students have zero setup.</span>
           </button>
         </div>
 
@@ -290,50 +283,6 @@
               <div class="step-body">
                 <h3 data-i18n="pb4Title">Inspect Fine Details with True 4K Snapshot &amp; Save for Lab Day</h3>
                 <p data-i18n-html="pb4Body">Whenever you want to check pixel-sharp typography or 3D edges, click <strong>Capture True 4K 3840×5400 Snapshot</strong> — in <code>lab-3d</code>, free TD renders 16 legal sub-frustum tiles (each <code>≤ 1280×1080</code>) and stitches a full 20.7 MP frame in your browser. When you press <kbd>Ctrl</kbd> + <kbd>S</kbd> and later open that <strong>exact same .toe</strong> on the AVA121 Lab PC (Educational/Pro license), it automatically expands back to native <code>3840 × 5400</code> with zero manual changes!</p>
-              </div>
-            </article>
-          </div>
-        </div>
-
-        <!-- Path C Panel (Instructor) -->
-        <div class="path-panel" id="panel-path-c" role="tabpanel" aria-labelledby="tab-path-c" hidden>
-          <div class="step-list">
-            <article class="step-card">
-              <div class="step-num">1</div>
-              <div class="step-body">
-                <h3 data-i18n="pc1Title">Pre-Install the Bridge into Course Templates Once (Zero Config for Students)</h3>
-                <p data-i18n-html="pc1Body">Download the course starter files (<code>lab-2d.toe</code> and <code>lab-3d.toe</code>) plus <a href="../td/immersive_lab_toolkit.py" download><code>immersive_lab_toolkit.py</code></a>. Open each <code>.toe</code> once on your laptop, run the one-liner in Textport (<kbd>Alt</kbd>+<kbd>T</kbd> / <kbd>Opt</kbd>+<kbd>T</kbd>), and press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save:</p>
-                <div class="code-block">
-                  <div class="code-bar">
-                    <span>One-Time Template Prep (TouchDesigner Textport)</span>
-                    <button type="button" class="btn-copy" data-copy="exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())" data-i18n="btnCopy">Copy</button>
-                  </div>
-                  <pre>exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())</pre>
-                </div>
-              </div>
-            </article>
-
-            <article class="step-card">
-              <div class="step-num">2</div>
-              <div class="step-body">
-                <h3 data-i18n="pc2Title">Distribute the Updated Templates + Tutorial Link to Your Class</h3>
-                <p data-i18n-html="pc2Body">Share the saved <code>.toe</code> templates on Moodle / Google Drive alongside this tutorial link (<code>.../tutorial</code>) and the Preview Studio link. Because <code>ImmersiveLabBridge</code> is already embedded inside the saved <code>.toe</code>, students do not even need to run Python — they just open the file and click <strong>Open 3D Web Preview</strong>!</p>
-              </div>
-            </article>
-
-            <article class="step-card">
-              <div class="step-num">3</div>
-              <div class="step-body">
-                <h3 data-i18n="pc3Title">Run Classroom Critiques Without Leaving the Lecture Room</h3>
-                <p data-i18n-html="pc3Body">Before students book their 30-minute AVA121 slots, you can review everyone's works on a normal classroom projector using the Web Studio: switch to <strong>Entrance</strong> to evaluate the first impression as visitors walk through the door, toggle <strong>Left-Wall Door</strong> to catch misplaced captions, and click <strong>Unfold 3840×5400</strong> to verify seam continuity across corners.</p>
-              </div>
-            </article>
-
-            <article class="step-card">
-              <div class="step-num">4</div>
-              <div class="step-body">
-                <h3 data-i18n="pc4Title">Safe &amp; Zero-Overhead During Real Lab Showings</h3>
-                <p data-i18n-html="pc4Body">When students bring their saved <code>.toe</code> files into AVA121, <strong>nothing needs to be deleted or rewired</strong>: TouchDesigner's native <code>licenses.isNonCommercial</code> automatically unlocks full <code>3840 × 5400</code> on the lab's licensed workstation, and when no browser is connected to port <code>9980</code>, <code>ImmersiveLabBridge</code> consumes <strong>0.000 ms</strong> per frame during <kbd>F1</kbd> performance playback.</p>
               </div>
             </article>
           </div>
