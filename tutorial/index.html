@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AVA121 Immersive Lab Workflow Handbook · English &amp; 繁體中文</title>
+  <meta name="description" content="Complete bilingual (English & Traditional Chinese) workflow guide for HKBU AVA121 Immersive Lab 4K Preview Studio and TouchDesigner Non-Commercial Toolkit — designed for students and first-time instructors.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23181715'/%3E%3Crect x='6' y='8' width='20' height='16' rx='2' fill='none' stroke='%23f0821e' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23f0821e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="tutorial.css">
+</head>
+<body>
+  <!-- Sticky Header -->
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="#top" class="brand">
+        <strong data-i18n="brandTitle">AVA121 Lab Handbook</strong>
+        <span>10.5×6×3.5m · 3840×5400</span>
+      </a>
+
+      <nav class="topnav" aria-label="Section navigation">
+        <a href="#anatomy" data-i18n="navAnatomy">Room &amp; Canvas</a>
+        <a href="#workflows" data-i18n="navWorkflows">Choose Workflow</a>
+        <a href="#studio" data-i18n="navStudio">3D Studio Guide</a>
+        <a href="#checklist" data-i18n="navChecklist">Lab Day Checklist</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+      </nav>
+
+      <div class="top-actions">
+        <button type="button" class="btn btn-blue" id="btn-lang" aria-label="Switch language">繁體中文</button>
+        <button type="button" class="btn btn-icon" id="btn-theme" title="Toggle Dark / Light Theme" aria-label="Toggle theme">☾</button>
+        <a href="../" class="btn btn-primary" id="btn-launch-studio" data-i18n="btnOpenStudio">Open 3D Studio →</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap">
+        <p class="hero-eyebrow" data-i18n="heroEyebrow">HKBU AVA121 · Student &amp; Instructor Workflow Guide</p>
+        <h1 data-i18n="heroTitle">Preview &amp; Prepare 5-Surface Immersive Works Without a Paid TouchDesigner License</h1>
+        <p class="hero-lede" data-i18n="heroLede">Whether you are a student preparing your very first immersive room piece or an instructor running a class in AVA121 for the first time, this handbook walks you through the entire pipeline — from understanding the 3840×5400 room canvas, previewing 4K media or live free-edition TouchDesigner in 3D, to bringing your final files into the lab smoothly.</p>
+
+        <div class="hero-cta">
+          <a href="#workflows" class="btn btn-primary btn-lg" id="cta-student" data-i18n="ctaStudent">I'm a Student — Start Here</a>
+          <a href="#workflows" class="btn btn-lg" id="cta-instructor" data-i18n="ctaInstructor">I'm an Instructor — Class Setup</a>
+          <a href="../td/immersive_lab_toolkit.py" download class="btn btn-lg" data-i18n="ctaDownloadPy">Download TD Script (.py)</a>
+        </div>
+
+        <div class="facts-strip">
+          <div class="fact-item">
+            <strong>10.5 × 6.0 × 3.5 m</strong>
+            <span data-i18n="factRoom">Physical room size (L × W × H)</span>
+          </div>
+          <div class="fact-item">
+            <strong>5 Surfaces</strong>
+            <span data-i18n="factSurfaces">4 walls + floor (open ceiling)</span>
+          </div>
+          <div class="fact-item">
+            <strong>3840 × 5400 px</strong>
+            <span data-i18n="factCanvas">Active projection canvas (20.7 MP)</span>
+          </div>
+          <div class="fact-item">
+            <strong>(0, 1.5, 0) m</strong>
+            <span data-i18n="factSweet">Sweet Spot eye position</span>
+          </div>
+          <div class="fact-item">
+            <strong>Free TD Ready</strong>
+            <span data-i18n="factFree">Bypasses 1280×1280 Non-Commercial cap</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Understanding the Room & Canvas -->
+    <section class="section" id="anatomy">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-num" data-i18n="sec1Num">01 · Spatial Fundamentals</span>
+          <h2 data-i18n="sec1Title">How the Room Works: One Tall Picture Across 5 Surfaces</h2>
+          <p data-i18n="sec1Desc">In AVA121 you never control individual projectors. The lab computer outputs one unified tall image — 3840 × 5400 active pixels — and the projection system splits and blends it onto the four walls and floor. Click any surface below to inspect its exact dimensions and authoring tips.</p>
+        </div>
+
+        <div class="anatomy-grid">
+          <!-- Left: Interactive Unfolded Canvas SVG -->
+          <div class="diagram-card">
+            <div class="diagram-head">
+              <h3 data-i18n="diagAtlasTitle">Unfolded Canvas Map (Click any zone)</h3>
+              <span>3840 × 5400 active / 6480 Win</span>
+            </div>
+
+            <svg class="atlas-svg" viewBox="-60 -60 3960 6600" role="img" aria-label="Interactive AVA121 3840 by 5400 canvas inside 3840 by 6480 Windows display">
+              <g class="surface-zone is-active" data-zone="floor" tabindex="0" role="button" aria-label="Floor 3840 by 2160">
+                <rect x="0" y="0" width="3840" height="2160" fill="var(--s-floor)" stroke="var(--ink)" stroke-width="18"/>
+                <text x="1920" y="990" text-anchor="middle" fill="var(--ink)" font-size="250" font-weight="800">FLOOR</text>
+                <text x="1920" y="1280" text-anchor="middle" fill="var(--ink-secondary)" font-size="165" font-family="var(--font-mono)">3840 × 2160 · 10.5×6.0m</text>
+              </g>
+              <g class="surface-zone" data-zone="front" tabindex="0" role="button" aria-label="Front Wall 3840 by 1080">
+                <rect x="0" y="2160" width="3840" height="1080" fill="var(--s-front)" stroke="var(--ink)" stroke-width="18"/>
+                <text x="1920" y="2640" text-anchor="middle" fill="var(--ink)" font-size="235" font-weight="800">FRONT WALL</text>
+                <text x="1920" y="2920" text-anchor="middle" fill="var(--ink-secondary)" font-size="155" font-family="var(--font-mono)">3840 × 1080 (Author 3:1 → 3840×1280)</text>
+              </g>
+              <g class="surface-zone" data-zone="back" tabindex="0" role="button" aria-label="Back Wall 3840 by 1080">
+                <rect x="0" y="3240" width="3840" height="1080" fill="var(--s-back)" stroke="var(--ink)" stroke-width="18"/>
+                <text x="1920" y="3720" text-anchor="middle" fill="var(--ink)" font-size="235" font-weight="800">BACK WALL</text>
+                <text x="1920" y="4000" text-anchor="middle" fill="var(--ink-secondary)" font-size="155" font-family="var(--font-mono)">3840 × 1080 (Author 3:1 → 3840×1280)</text>
+              </g>
+              <g class="surface-zone" data-zone="left" tabindex="0" role="button" aria-label="Left Wall 1920 by 1080">
+                <rect x="0" y="4320" width="1920" height="1080" fill="var(--s-left)" stroke="var(--ink)" stroke-width="18"/>
+                <text x="960" y="4790" text-anchor="middle" fill="var(--ink)" font-size="210" font-weight="800">LEFT (DOOR)</text>
+                <text x="960" y="5060" text-anchor="middle" fill="var(--ink-secondary)" font-size="150" font-family="var(--font-mono)">1920 × 1080</text>
+              </g>
+              <g class="surface-zone" data-zone="right" tabindex="0" role="button" aria-label="Right Wall 1920 by 1080">
+                <rect x="1920" y="4320" width="1920" height="1080" fill="var(--s-right)" stroke="var(--ink)" stroke-width="18"/>
+                <text x="2880" y="4790" text-anchor="middle" fill="var(--ink)" font-size="210" font-weight="800">RIGHT</text>
+                <text x="2880" y="5060" text-anchor="middle" fill="var(--ink-secondary)" font-size="150" font-family="var(--font-mono)">1920 × 1080</text>
+              </g>
+              <g class="surface-zone" data-zone="unused" tabindex="0" role="button" aria-label="Unused Windows Display Strip 3840 by 1080">
+                <rect x="0" y="5400" width="3840" height="1080" fill="var(--s-unused)" stroke="var(--ink-muted)" stroke-width="16" stroke-dasharray="70 45"/>
+                <text x="1920" y="5870" text-anchor="middle" fill="var(--ink-muted)" font-size="195" font-weight="700">UNUSED WIN STRIP (Y: 5400–6480)</text>
+                <text x="1920" y="6140" text-anchor="middle" fill="var(--ink-muted)" font-size="145" font-family="var(--font-mono)">3840 × 1080 · Not projected in room</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Right: Top-Down Floor Plan + Interactive Surface Inspector -->
+          <div class="diagram-card">
+            <div class="diagram-head">
+              <h3 data-i18n="diagPlanTitle">Top-Down Room Plan &amp; Sightlines</h3>
+              <span>10.5 × 6.0 m · H = 3.5 m</span>
+            </div>
+
+            <svg class="plan-svg" viewBox="-6.4 -4.1 12.8 8.2" role="img" aria-label="Top-down floor plan of AVA121 Immersive Lab">
+              <!-- Floor interior -->
+              <rect x="-5.25" y="-3" width="10.5" height="6" fill="var(--s-floor)" opacity="0.55" stroke="var(--line-strong)" stroke-width="0.06"/>
+
+              <!-- Sightline from Entrance to Right Wall Center -->
+              <line x1="-4.55" y1="0" x2="5.15" y2="0" stroke="var(--accent)" stroke-width="0.07" stroke-dasharray="0.22 0.16" opacity="0.8"/>
+
+              <!-- Walls -->
+              <line class="plan-wall" data-zone="front" x1="-5.25" y1="-3" x2="5.25" y2="-3" stroke="var(--ink)" stroke-width="0.22"/>
+              <line class="plan-wall" data-zone="back" x1="-5.25" y1="3" x2="5.25" y2="3" stroke="var(--ink-secondary)" stroke-width="0.2"/>
+              <line class="plan-wall" data-zone="left" x1="-5.25" y1="-3" x2="-5.25" y2="3" stroke="var(--ink-secondary)" stroke-width="0.2"/>
+              <line class="plan-wall" data-zone="right" x1="5.25" y1="-3" x2="5.25" y2="3" stroke="var(--ink-secondary)" stroke-width="0.2"/>
+
+              <!-- Door on Left Wall -->
+              <line x1="-5.25" y1="-0.45" x2="-5.25" y2="0.45" stroke="var(--accent)" stroke-width="0.34"/>
+              <circle cx="-4.55" cy="0" r="0.16" fill="var(--accent)"/>
+              <text x="-4.18" y="-0.36" text-anchor="start" fill="var(--accent-ink)" font-size="0.32" font-weight="700">ENTRANCE</text>
+
+              <!-- Sweet Spot -->
+              <circle cx="0" cy="0" r="0.26" fill="var(--accent)" opacity="0.22"/>
+              <circle cx="0" cy="0" r="0.13" fill="var(--accent)"/>
+              <text x="0" y="0.62" text-anchor="middle" fill="var(--ink)" font-size="0.36" font-weight="700">Sweet Spot (0, 1.5, 0)</text>
+
+              <!-- Wall Labels -->
+              <text x="0" y="-3.35" text-anchor="middle" fill="var(--ink)" font-size="0.42" font-weight="700">FRONT WALL · 10.5 m (2.1 Audio Anchor)</text>
+              <text x="0" y="3.62" text-anchor="middle" fill="var(--ink-secondary)" font-size="0.38" font-weight="700">BACK WALL · 10.5 m</text>
+              <text x="-5.75" y="0.1" text-anchor="middle" fill="var(--ink-secondary)" font-size="0.36" font-weight="700" transform="rotate(-90 -5.75 0.1)">LEFT · 6 m (DOOR)</text>
+              <text x="5.75" y="0.1" text-anchor="middle" fill="var(--ink-secondary)" font-size="0.36" font-weight="700" transform="rotate(90 5.75 0.1)">RIGHT · 6 m</text>
+            </svg>
+
+            <!-- Live Inspector Box -->
+            <div class="inspector-box" id="surface-inspector" aria-live="polite">
+              <div class="inspector-title-row">
+                <strong id="insp-title">Floor</strong>
+                <span class="inspector-badge" id="insp-badge">Active Surface</span>
+              </div>
+              <div class="inspector-specs">
+                <div><span data-i18n="lblPhysSize">Physical Size:</span> <b id="insp-phys">10.5 × 6.0 m</b></div>
+                <div><span data-i18n="lblProjPx">Projector Pixels:</span> <b id="insp-px">3840 × 2160</b></div>
+                <div><span data-i18n="lblAuthorPx">Recommended 2D Size:</span> <b id="insp-author">3840 × 2160</b></div>
+                <div><span data-i18n="lblCoords">Atlas Offset:</span> <b id="insp-coord">(0, 0)</b></div>
+              </div>
+              <p class="inspector-tip" id="insp-tip"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong data-i18n="calloutRatioTitle">Why Front &amp; Back Walls Need Special Attention (3:1 Ratio)</strong>
+          <span data-i18n="calloutRatioBody">Front and Back walls are 10.5 × 3.5 m physically (exact 3:1 aspect ratio), yet their projector pixel strip is 3840 × 1080 (3.56:1). That means each projected pixel is ~18.5% taller than it is wide. If you stretch a 3840×1080 flat graphic onto the wall, circles turn into tall ovals! Fix: either author flat Front/Back art at 3840 × 1280 (3:1), OR keep our Web Studio on its default "Fit (Ratio)" mode which preserves true physical proportions automatically.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Workflow Selector -->
+    <section class="section" id="workflows">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-num" data-i18n="sec2Num">02 · Step-by-Step Workflows</span>
+          <h2 data-i18n="sec2Title">Choose Your Workflow Based on What You Are Making</h2>
+          <p data-i18n="sec2Desc">Pick the tab that matches your role and tools. You do not need to install or learn TouchDesigner if you are working with pre-rendered videos, still images, or 360° exports.</p>
+        </div>
+
+        <div class="path-tabs" role="tablist" aria-label="Workflow paths">
+          <button type="button" class="path-tab" role="tab" id="tab-path-a" data-path="path-a" aria-selected="true">
+            <span class="path-tag" data-i18n="pathATag">Student · Path A</span>
+            <strong data-i18n="pathATitle">Video, Image &amp; 360° (No TD Needed)</strong>
+            <span data-i18n="pathADesc">Made in Premiere, After Effects, Blender, C4D, Photoshop, or AI video tools.</span>
+          </button>
+
+          <button type="button" class="path-tab" role="tab" id="tab-path-b" data-path="path-b" aria-selected="false">
+            <span class="path-tag" data-i18n="pathBTag">Student · Path B</span>
+            <strong data-i18n="pathBTitle">Free TouchDesigner Live Bridge</strong>
+            <span data-i18n="pathBDesc">Real-time generative 2D/3D scenes in free TD Non-Commercial (lab-2d &amp; lab-3d).</span>
+          </button>
+
+          <button type="button" class="path-tab" role="tab" id="tab-path-c" data-path="path-c" aria-selected="false">
+            <span class="path-tag" data-i18n="pathCTag">Instructor · Path C</span>
+            <strong data-i18n="pathCTitle">First-Time Class Preparation</strong>
+            <span data-i18n="pathCDesc">Pre-bake the script into course templates in 5 minutes so students have zero setup.</span>
+          </button>
+        </div>
+
+        <!-- Path A Panel -->
+        <div class="path-panel" id="panel-path-a" role="tabpanel" aria-labelledby="tab-path-a">
+          <div class="step-list">
+            <article class="step-card">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <h3 data-i18n="pa1Title">Prepare Your Media Files</h3>
+                <p data-i18n-html="pa1Body">Export standard H.264 <code>.mp4</code> / <code>.webm</code> videos or <code>.png</code> / <code>.jpg</code> images. To save time, include <code>floor</code>, <code>front</code>, <code>back</code>, <code>left</code>, or <code>right</code> in your filenames (for example <code>scene_front.mp4</code>) so the Studio assigns every wall automatically. Working with a single <code>3840×5400</code> stitched file or a <code>2:1</code> 360° render works too!</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h3 data-i18n="pa2Title">Open the 3D Preview Studio in Chrome or Edge</h3>
+                <p data-i18n-html="pa2Body">Click <strong>Open 3D Studio</strong> at the top right (zero installation, runs 100% locally inside your browser — your files are never uploaded to any server). Drop all 5 files onto the batch dropzone in <strong>Tab 1 · 5-Surface Control</strong>, or drop a stitched <code>3840×5400</code> / <code>360°</code> file into <strong>Tab 3 · Full Atlas / 360°</strong>.</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h3 data-i18n="pa3Title">Check Scale, Door Overlap &amp; Audio Inside 3D</h3>
+                <p data-i18n-html="pa3Body">Use the top camera bar to inspect your piece from <strong>Sweet Spot</strong> (center of the room) and <strong>Entrance</strong> (standing at the door looking straight at the Right Wall). Turn on <strong>Left-Wall Door</strong> and <strong>1.7m Visitor</strong> overlays to make sure important text or faces are not cut off by the door or hidden below knee height. Click the speaker icon on any surface to preview its audio track.</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">4</div>
+              <div class="step-body">
+                <h3 data-i18n="pa4Title">Verify Proportions &amp; Export a True 3840×5400 Reference</h3>
+                <p data-i18n-html="pa4Body">Keep <strong>Fit (Ratio)</strong> enabled if your video is standard 16:9 or portrait — it maximizes wall coverage without stretching. Click <strong>Unfold 3840×5400</strong> to inspect all 5 walls laid flat, and click <strong>Export 3840×5400 PNG</strong> whenever you need a lossless, aspect-corrected master still for lab calibration or critique slides.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Path B Panel -->
+        <div class="path-panel" id="panel-path-b" role="tabpanel" aria-labelledby="tab-path-b" hidden>
+          <div class="step-list">
+            <article class="step-card">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <h3 data-i18n="pb1Title">Place the Single-File Script Next to Your .toe Project</h3>
+                <p data-i18n-html="pb1Body">Download <a href="../td/immersive_lab_toolkit.py" download><code>immersive_lab_toolkit.py</code></a> and put it inside the same folder as your <code>lab-2d.toe</code> or <code>lab-3d.toe</code> file. Zero extra Python packages or paid licenses are required — it works on TouchDesigner 2022, 2023, and 2025 (Windows &amp; macOS).</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h3 data-i18n="pb2Title">Run One Command in TouchDesigner Textport</h3>
+                <p data-i18n-html="pb2Body">Open your <code>.toe</code> file in TouchDesigner, press <kbd>Alt</kbd> + <kbd>T</kbd> (on macOS: <kbd>Opt</kbd> + <kbd>T</kbd>) to open the Textport window, paste the line below, and press <kbd>Enter</kbd>:</p>
+                <div class="code-block">
+                  <div class="code-bar">
+                    <span>TouchDesigner Textport (Alt+T / Opt+T)</span>
+                    <button type="button" class="btn-copy" data-copy="exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())" data-i18n="btnCopy">Copy</button>
+                  </div>
+                  <pre>exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())</pre>
+                </div>
+                <p style="margin-top:10px" data-i18n-html="pb2Note">This automatically fixes the Non-Commercial 1280 cropping bug in <code>lab-2d.toe</code>, removes all yellow/red warnings, creates the orange <code>ImmersiveLabBridge</code> node, and leaves <code>CaveConfigParser</code> 100% untouched in <code>lab-3d.toe</code>.</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h3 data-i18n="pb3Title">Launch Live 3D Sync in Chrome or Edge</h3>
+                <p data-i18n-html="pb3Body">Click the orange <code>/project1/ImmersiveLabBridge</code> node and press <strong>Open 3D Web Preview</strong> in its parameter panel (or open our Web Studio → <strong>Tab 2 · TouchDesigner Live</strong> → click <strong>Connect TD</strong> on <code>127.0.0.1 : 9980</code>). Your TD scene now streams live onto all 5 walls of the 3D room at up to 45 fps using zero-stall Async DMA!</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">4</div>
+              <div class="step-body">
+                <h3 data-i18n="pb4Title">Inspect Fine Details with True 4K Snapshot &amp; Save for Lab Day</h3>
+                <p data-i18n-html="pb4Body">Whenever you want to check pixel-sharp typography or 3D edges, click <strong>Capture True 4K 3840×5400 Snapshot</strong> — in <code>lab-3d</code>, free TD renders 16 legal sub-frustum tiles (each <code>≤ 1280×1080</code>) and stitches a full 20.7 MP frame in your browser. When you press <kbd>Ctrl</kbd> + <kbd>S</kbd> and later open that <strong>exact same .toe</strong> on the AVA121 Lab PC (Educational/Pro license), it automatically expands back to native <code>3840 × 5400</code> with zero manual changes!</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Path C Panel (Instructor) -->
+        <div class="path-panel" id="panel-path-c" role="tabpanel" aria-labelledby="tab-path-c" hidden>
+          <div class="step-list">
+            <article class="step-card">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <h3 data-i18n="pc1Title">Pre-Install the Bridge into Course Templates Once (Zero Config for Students)</h3>
+                <p data-i18n-html="pc1Body">Download the course starter files (<code>lab-2d.toe</code> and <code>lab-3d.toe</code>) plus <a href="../td/immersive_lab_toolkit.py" download><code>immersive_lab_toolkit.py</code></a>. Open each <code>.toe</code> once on your laptop, run the one-liner in Textport (<kbd>Alt</kbd>+<kbd>T</kbd> / <kbd>Opt</kbd>+<kbd>T</kbd>), and press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save:</p>
+                <div class="code-block">
+                  <div class="code-bar">
+                    <span>One-Time Template Prep (TouchDesigner Textport)</span>
+                    <button type="button" class="btn-copy" data-copy="exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())" data-i18n="btnCopy">Copy</button>
+                  </div>
+                  <pre>exec(open(project.folder + '/immersive_lab_toolkit.py', encoding='utf-8').read())</pre>
+                </div>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h3 data-i18n="pc2Title">Distribute the Updated Templates + Tutorial Link to Your Class</h3>
+                <p data-i18n-html="pc2Body">Share the saved <code>.toe</code> templates on Moodle / Google Drive alongside this tutorial link (<code>.../tutorial</code>) and the Preview Studio link. Because <code>ImmersiveLabBridge</code> is already embedded inside the saved <code>.toe</code>, students do not even need to run Python — they just open the file and click <strong>Open 3D Web Preview</strong>!</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h3 data-i18n="pc3Title">Run Classroom Critiques Without Leaving the Lecture Room</h3>
+                <p data-i18n-html="pc3Body">Before students book their 30-minute AVA121 slots, you can review everyone's works on a normal classroom projector using the Web Studio: switch to <strong>Entrance</strong> to evaluate the first impression as visitors walk through the door, toggle <strong>Left-Wall Door</strong> to catch misplaced captions, and click <strong>Unfold 3840×5400</strong> to verify seam continuity across corners.</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-num">4</div>
+              <div class="step-body">
+                <h3 data-i18n="pc4Title">Safe &amp; Zero-Overhead During Real Lab Showings</h3>
+                <p data-i18n-html="pc4Body">When students bring their saved <code>.toe</code> files into AVA121, <strong>nothing needs to be deleted or rewired</strong>: TouchDesigner's native <code>licenses.isNonCommercial</code> automatically unlocks full <code>3840 × 5400</code> on the lab's licensed workstation, and when no browser is connected to port <code>9980</code>, <code>ImmersiveLabBridge</code> consumes <strong>0.000 ms</strong> per frame during <kbd>F1</kbd> performance playback.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Studio Controls, Stream Quality Tiers & Media Limits -->
+    <section class="section" id="studio">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-num" data-i18n="sec3Num">03 · Mastering the 3D Studio</span>
+          <h2 data-i18n="sec3Title">Key Controls, Live Quality Tiers &amp; Media Limits</h2>
+          <p data-i18n="sec3Desc">A quick reference for getting smooth frame rates during live TouchDesigner preview and keeping multi-video playback responsive on everyday student laptops.</p>
+        </div>
+
+        <div class="feature-grid">
+          <div class="feature-card">
+            <h3 data-i18n="fc1Title">Navigation &amp; Viewpoints</h3>
+            <p data-i18n-html="fc1Body">In <strong>3D Orbit</strong>, drag to rotate and scroll to dolly in/out. In <strong>Sweet Spot</strong>, <strong>Entrance</strong>, or <strong>Side Audience</strong>, drag to look around, scroll to adjust lens FOV, use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, or click anywhere inside the bottom-right <strong>TOP PLAN</strong> radar to teleport instantly at 1.5 m eye height.</p>
+          </div>
+          <div class="feature-card">
+            <h3 data-i18n="fc2Title">Fit vs. Cover vs. Stretch</h3>
+            <p data-i18n-html="fc2Body"><strong>Fit (Ratio)</strong> (default) keeps any landscape or portrait video un-distorted inside each wall's true physical proportions. <strong>Cover (Crop)</strong> fills 100% of the wall without distortion by cropping excess edges. <strong>Stretch</strong> fills pixels 1:1 (only use for pre-compensated <code>3:1</code> Front/Back renders).</p>
+          </div>
+          <div class="feature-card">
+            <h3 data-i18n="fc3Title">Synchronized Video &amp; Audio</h3>
+            <p data-i18n-html="fc3Body">When uploading multiple videos in Tab 1, the timeline bar automatically adapts to the <strong>longest video</strong> while shorter clips loop cleanly in sync. Every wall slot (and Tab 3) has its own <strong>Sound / Mute</strong> icon button — videos start muted by default so browsers never block playback.</p>
+          </div>
+          <div class="feature-card">
+            <h3 data-i18n="fc4Title">Why Live Stream ≠ 4K (and Where True 4K Lives)</h3>
+            <p data-i18n-html="fc4Body">Live streaming packs all 5 surfaces into one <code>≤ 1280</code> GPU texture so free-edition TD runs at <strong>24–45 fps</strong> with zero warnings. Whenever you need pixel-accurate <code>3840 × 5400</code> inspection, click <strong>Capture True 4K Snapshot</strong> (or drop native 4K videos directly into Tab 1 / Tab 3).</p>
+          </div>
+        </div>
+
+        <h3 style="margin:24px 0 10px;font-size:1.02rem" data-i18n="tblStreamTitle">TouchDesigner Live Stream Quality Tiers (16×16 Seam-Aligned)</h3>
+        <div class="table-wrap" style="margin-bottom:24px">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thTier">Preset</th>
+                <th data-i18n="thRes">Packed Atlas</th>
+                <th data-i18n="thPerWall">Per-Surface Pixels</th>
+                <th data-i18n="thWhen">Best For</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Fast</strong></td>
+                <td class="mono">640 × 880</td>
+                <td class="mono">Floor 640×352 · Front/Back 640×176 · Sides 320×176</td>
+                <td data-i18n="tierFastDesc">Heavy 3D particles / shaders chasing 35–45 fps real-time motion</td>
+              </tr>
+              <tr>
+                <td><strong>Balanced</strong> <span style="color:var(--accent-ink);font-size:0.8em">(Default)</span></td>
+                <td class="mono">800 × 1120</td>
+                <td class="mono">Floor 800×448 · Front/Back 800×224 · Sides 400×224</td>
+                <td data-i18n="tierBalDesc">Exact match to 3840:5400 ratio (&lt;0.4% error); best clarity &amp; speed balance</td>
+              </tr>
+              <tr>
+                <td><strong>HD</strong></td>
+                <td class="mono">960 × 1280</td>
+                <td class="mono">Floor 960×512 · Front/Back 960×256 · Sides 480×256</td>
+                <td data-i18n="tierHdDesc">Maximum free-TD 1280 height for crisp typography and thin geometry</td>
+              </tr>
+              <tr>
+                <td><strong>True 4K Snapshot</strong></td>
+                <td class="mono">3840 × 5400</td>
+                <td class="mono">16-Tile Native (lab-3d) / 5×1280p (lab-2d NC)</td>
+                <td data-i18n="tier4kDesc">On-demand still inspection &amp; lossless 20.7 MP PNG export</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin:24px 0 10px;font-size:1.02rem" data-i18n="tblLimitsTitle">Local Media Upload Safety Limits (Browser Memory Protection)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="thMode">Studio Mode</th>
+                <th data-i18n="thMaxFile">Max Size per File</th>
+                <th data-i18n="thMaxDur">Max Duration</th>
+                <th data-i18n="thFormat">Recommended Format</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="limTab1">Tab 1 · 5-Surface Control (Video)</td>
+                <td class="mono">≤ 600 MB / wall (≤ 3.0 GB total)</td>
+                <td class="mono">≤ 15 min (900 s)</td>
+                <td>H.264 <code>.mp4</code> or <code>.webm</code></td>
+              </tr>
+              <tr>
+                <td data-i18n="limTab3">Tab 3 · Full Atlas / 360° (Video)</td>
+                <td class="mono">≤ 3 GB</td>
+                <td class="mono">≤ 15 min (900 s)</td>
+                <td>H.264 <code>.mp4</code> (3840×5400 or 2:1 360°)</td>
+              </tr>
+              <tr>
+                <td data-i18n="limImg">Still Images (All Tabs)</td>
+                <td class="mono">≤ 50 MB / image</td>
+                <td class="mono">—</td>
+                <td><code>.png</code> or <code>.jpg</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Interactive Pre-Lab Day Checklist -->
+    <section class="section" id="checklist">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-num" data-i18n="sec4Num">04 · Before Your 30-Minute Lab Booking</span>
+          <h2 data-i18n="sec4Title">Interactive Lab Day Checklist</h2>
+          <p data-i18n="sec4Desc">Tick off each item before heading to AVA121. Your progress is automatically saved in this browser so you will not waste precious lab time fixing avoidable issues.</p>
+        </div>
+
+        <div class="checklist-shell">
+          <div class="progress-head">
+            <strong id="check-progress-text">0 / 6 completed</strong>
+            <button type="button" class="btn" id="btn-reset-checklist" data-i18n="btnResetCheck">Reset Checklist</button>
+          </div>
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="check-progress-fill"></div>
+          </div>
+
+          <div class="check-items" id="check-items">
+            <label class="check-row">
+              <input type="checkbox" data-check="ratio">
+              <div>
+                <span class="check-title" data-i18n="chk1Title">Checked Front &amp; Back 3:1 proportions (no 18.5% vertical stretching)</span>
+                <span class="check-desc" data-i18n="chk1Desc">Verify circles and faces look round in the 3D Studio, especially on the Front and Back walls.</span>
+              </div>
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" data-check="door">
+              <div>
+                <span class="check-title" data-i18n="chk2Title">Checked Left-Wall Door overlap &amp; Entrance sightline</span>
+                <span class="check-desc" data-i18n="chk2Desc">Toggle "Left-Wall Door" and view from "Entrance" to confirm key visuals are not blocked by the door or shadows.</span>
+              </div>
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" data-check="folder">
+              <div>
+                <span class="check-title" data-i18n="chk3Title">Packed .toe + media/ + model/ together in one clean USB folder</span>
+                <span class="check-desc" data-i18n="chk3Desc">Never leave media paths pointing to your personal Desktop or Downloads folder; use relative paths inside your project folder.</span>
+              </div>
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" data-check="audio">
+              <div>
+                <span class="check-title" data-i18n="chk4Title">Confirmed audio anchor (default 2.1 sound is anchored to Front Wall)</span>
+                <span class="check-desc" data-i18n="chk4Desc">Unless you specifically design for 7.1 surround, place your main focal subject on the Front wall so sound and picture align.</span>
+              </div>
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" data-check="cave">
+              <div>
+                <span class="check-title" data-i18n="chk5Title">Left CaveConfigParser untouched (for lab-3d.toe) &amp; saved .toe cleanly</span>
+                <span class="check-desc" data-i18n="chk5Desc">Never click Reload inside CaveConfigParser. Your saved .toe with ImmersiveLabBridge auto-expands to full 3840×5400 on the lab PC.</span>
+              </div>
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" data-check="win6480">
+              <div>
+                <span class="check-title" data-i18n="chk6Title">Remember lab PC tricks: Win + Arrow &amp; Top-Align on 3840×6480</span>
+                <span class="check-desc" data-i18n="chk6Desc">The room is Windows' Main Display (3840×6480, with the bottom 1080 px unprojected). If a window opens inside the room, press Win + Left/Right Arrow to pull it back to the workstation monitor!</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong data-i18n="calloutLabTitle">Important Note About the Lab PC's 3840 × 6480 Screen</strong>
+          <span data-i18n="calloutLabBody">In AVA121's Windows Display Settings, the multi-projector mosaic appears as 3840 × 6480, while the actual projected room is the top 3840 × 5400 (the bottom 3840 × 1080 strip is unprojected because AVA121 has no ceiling). If you play a 3840 × 5400 video outside our TouchDesigner templates, always top-align it at (0, 0) — never stretch it to fill 3840 × 6480!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: FAQ & Troubleshooting -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-num" data-i18n="sec5Num">05 · Troubleshooting &amp; FAQ</span>
+          <h2 data-i18n="sec5Title">Common Questions from First-Time Users</h2>
+          <p data-i18n="sec5Desc">Quick fixes for the most common issues encountered on student laptops and lab workstations.</p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary data-i18n="faq1Q">Why can't Safari connect to TouchDesigner Live on GitHub Pages?</summary>
+            <div class="faq-answer" data-i18n-html="faq1A">Safari blocks <code>https://</code> websites from connecting to local <code>ws://127.0.0.1:9980</code> servers for security. Simply open the Preview Studio in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>, or open <code>http://127.0.0.1:9980</code> directly while TouchDesigner is running.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq2Q">My 3D scene runs smoothly in TouchDesigner, but the Web preview FPS feels low — how do I speed it up?</summary>
+            <div class="faq-answer" data-i18n-html="faq2A">First, make sure you are using the latest <a href="../td/immersive_lab_toolkit.py" download><code>immersive_lab_toolkit.py</code></a> — when connected, the telemetry panel should show <code>Async DMA</code>. Then switch the resolution preset from <code>Balanced</code> to <strong><code>Fast 640×880</code></strong> and slide <code>Stream FPS</code> up to <code>30–45 fps</code>. When you want to check fine details, click <strong>Capture True 4K Snapshot</strong> at any time.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq3Q">Do I need to delete ImmersiveLabBridge before bringing my .toe file to the AVA121 Lab?</summary>
+            <div class="faq-answer" data-i18n-html="faq3A">No! When no browser is connected to port <code>9980</code>, <code>ImmersiveLabBridge</code> uses <strong>0.000 ms</strong> of CPU/GPU per frame. Even better, in <code>lab-2d.toe</code> the toolkit checks <code>licenses.isNonCommercial</code> automatically, so opening your exact same file on the lab's licensed PC immediately switches all 5 surfaces and <code>out1</code> back to full native <code>3840 × 5400</code>!</div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq4Q">Will the 3D Web Preview Studio work without internet (e.g., on the lab's vCave Wi-Fi)?</summary>
+            <div class="faq-answer" data-i18n-html="faq4A">Yes! Three.js is bundled locally inside <code>js/vendor/three.min.js</code> with zero external CDN dependencies. You can download the repository ZIP and double-click <code>index.html</code> offline, or place the web files beside your <code>.toe</code> file so TouchDesigner's built-in <code>Web Server DAT</code> serves it over local HTTP.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq5Q">Can I export a 3840 × 5400 video directly from the browser without TouchDesigner?</summary>
+            <div class="faq-answer" data-i18n-html="faq5A">The browser Studio exports lossless <strong>3840 × 5400 PNG stills</strong> in one click (great for calibration tests, lighting checks, and presentations). For full-length <code>3840 × 5400</code> H.264/HAP video delivery, either drop your 5 videos into the lab's <code>lab-2d.toe</code> on the AVA121 workstation, or composite them into a <code>3840 × 5400</code> timeline in Premiere / After Effects / DaVinci Resolve using our exact surface coordinates above.</div>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq6Q">My vertical/portrait video looks cropped or small on a wide wall — what should I do?</summary>
+            <div class="faq-answer" data-i18n-html="faq6A">By default, Tab 1 uses <strong>Fit (Ratio)</strong> so your video is never distorted; unused wall area stays black (just like a projector). If you want the image to cover the entire wall edge-to-edge without stretching, switch to <strong>Cover (Crop)</strong>. Avoid <strong>Stretch</strong> unless your file was specifically designed for that wall's physical ratio.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div data-i18n="footerCredit">HKBU AVA121 Immersive Lab 4K Preview Studio &amp; TouchDesigner Non-Commercial Toolkit</div>
+      <div class="footer-links">
+        <a href="../" data-i18n="linkStudioMain">3D Studio (EN / 简中)</a>
+        <a href="../zh-hk/" data-i18n="linkStudioHk">3D Studio (EN / 繁體香港)</a>
+        <a href="https://github.com/Bug-Gua/Immersive-Lab-Preview" target="_blank" rel="noopener">GitHub Repository</a>
+        <a href="../td/immersive_lab_toolkit.py" download>immersive_lab_toolkit.py</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="tutorial.js"></script>
+</body>
+</html>
